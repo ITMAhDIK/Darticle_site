@@ -73,11 +73,11 @@ export function RankingsCompareView({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => setSubTab('wealth')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md ${
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
               subTab === 'wealth'
                 ? 'bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]'
                 : 'text-[#57534E] dark:text-[#9CA3AF]'
@@ -88,7 +88,7 @@ export function RankingsCompareView({
           <button
             type="button"
             onClick={() => setSubTab('compare')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               subTab === 'compare'
                 ? 'bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]'
                 : 'text-[#57534E] dark:text-[#9CA3AF]'
@@ -164,26 +164,26 @@ export function RankingsCompareView({
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-4">
-            <div>
+            <div className="min-w-0">
               <label htmlFor="cmp-a" className="block text-xs font-medium mb-1">متفکر اول</label>
               <select
                 id="cmp-a"
                 value={personA}
                 onChange={(e) => setPersonA(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
               >
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>{p.nameFa} ({p.name})</option>
                 ))}
               </select>
             </div>
-            <div>
+            <div className="min-w-0">
               <label htmlFor="cmp-b" className="block text-xs font-medium mb-1">متفکر دوم</label>
               <select
                 id="cmp-b"
                 value={personB}
                 onChange={(e) => setPersonB(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
               >
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>{p.nameFa} ({p.name})</option>
@@ -196,7 +196,7 @@ export function RankingsCompareView({
             {compareData.map(({ person, contentCount, relationshipCount, positions }) => (
               <div
                 key={person.id}
-                className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-6 space-y-4 text-xs"
+                className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 sm:p-6 space-y-4 text-xs"
               >
                 <div className="pb-3 border-b border-[#E5E0D8] dark:border-[#1F2937]">
                   <button

@@ -76,7 +76,7 @@ export function TopicsView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Hierarchical Topic Tree */}
-        <aside className="lg:col-span-4 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
+        <aside className="lg:col-span-4 min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
           <h2 className="text-sm font-bold">درخت موضوعات</h2>
           <div className="space-y-4">
             {roots.map((root) => {
@@ -119,7 +119,7 @@ export function TopicsView({
         </aside>
 
         {/* Topic Intelligence & Consensus vs Disagreement */}
-        <section className="lg:col-span-8 space-y-6">
+        <section className="lg:col-span-8 min-w-0 space-y-6">
           {loading || !detail ? (
             <div className="h-64 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] animate-pulse" />
           ) : (
@@ -182,9 +182,9 @@ export function TopicsView({
                     {detail.positions.map((pos) => (
                       <div
                         key={pos.id}
-                        className="p-4 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] bg-[#F9F7F3]/60 dark:bg-[#0B0F17]/60 space-y-2"
+                        className="min-w-0 p-4 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] bg-[#F9F7F3]/60 dark:bg-[#0B0F17]/60 space-y-2"
                       >
-                        <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <button
                             type="button"
                             onClick={() => onSelectPerson(pos.personId)}
@@ -204,16 +204,16 @@ export function TopicsView({
                             {STANCE_LABELS[pos.stance] ?? pos.stance}
                           </span>
                         </div>
-                        <p className="text-xs leading-relaxed text-[#27272A] dark:text-[#D1D5DB]">
+                        <p className="text-xs leading-relaxed text-[#27272A] dark:text-[#D1D5DB] break-words">
                           {pos.summaryFa}
                         </p>
                         <blockquote
                           dir="ltr"
-                          className="text-[11px] font-editorial-latin italic text-[#57534E] dark:text-[#9CA3AF] text-left pt-1"
+                          className="text-[11px] font-editorial-latin italic text-[#57534E] dark:text-[#9CA3AF] text-left pt-1 break-words"
                         >
                           “{pos.evidenceQuote}”
                         </blockquote>
-                        <div className="pt-2 flex items-center justify-between text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
                           <span>
                             {pos.isDirectStatement ? 'بیان مستقیم' : 'استنباط تحلیلی'} ·{' '}
                             {formatPersianDate(pos.publishedAt)}

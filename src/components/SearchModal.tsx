@@ -31,6 +31,15 @@ export function SearchModal({
 
   useEffect(() => {
     if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
     if (!query.trim()) {
       setResults(null);
       return;
@@ -48,29 +57,32 @@ export function SearchModal({
       role="dialog"
       aria-modal="true"
       aria-label="جستجوی یکپارچه دارتیکل"
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start justify-center p-4 pt-16"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-16"
     >
-      <div className="w-full max-w-2xl bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-2xl shadow-xl overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#E5E0D8] dark:border-[#1F2937]">
-          <Search className="w-4 h-4 text-[#78716C]" />
+      <div className="w-full sm:max-w-2xl max-h-[88dvh] sm:max-h-[80dvh] flex flex-col bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#E5E0D8] dark:border-[#1F2937] shrink-0">
+          <Search className="w-4 h-4 text-[#78716C] shrink-0" />
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="جستجو میان متفکران، شرکت‌ها، موضوعات، مقالات و مجموعه‌ها (فارسی یا انگلیسی)..."
-            className="flex-1 bg-transparent text-sm outline-none text-[#18181B] dark:text-[#F3F4F6]"
+            className="flex-1 min-w-0 bg-transparent text-sm outline-none text-[#18181B] dark:text-[#F3F4F6]"
           />
           <button
             type="button"
             aria-label="بستن جستجو"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937]"
+            className="p-1.5 rounded-lg hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="max-h-[65vh] overflow-y-auto p-5 space-y-5 text-xs">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 text-xs">
           {!query.trim() ? (
             <p className="text-[#57534E] dark:text-[#9CA3AF] text-center py-6">
               نام متفکر (مثل بافت، Elon Musk)، موضوع (ایجنت‌ها، نرخ بهره) یا سازمان (OpenAI، Berkshire) را وارد کنید.
@@ -91,10 +103,10 @@ export function SearchModal({
                           onSelectPerson(p.id);
                           onClose();
                         }}
-                        className="text-right p-2.5 rounded-lg border border-[#E5E0D8] dark:border-[#1F2937] hover:border-blue-600"
+                        className="min-w-0 text-right p-2.5 rounded-lg border border-[#E5E0D8] dark:border-[#1F2937] hover:border-blue-600"
                       >
-                        <div className="font-bold text-[#18181B] dark:text-[#F3F4F6]">{p.nameFa}</div>
-                        <div className="text-[11px] text-[#57534E]">{p.name} · {p.titleFa}</div>
+                        <div className="font-bold text-[#18181B] dark:text-[#F3F4F6] truncate">{p.nameFa}</div>
+                        <div className="text-[11px] text-[#57534E] truncate">{p.name} · {p.titleFa}</div>
                       </button>
                     ))}
                   </div>
@@ -113,7 +125,7 @@ export function SearchModal({
                           onSelectTopic(t.id);
                           onClose();
                         }}
-                        className="px-3 py-1.5 rounded-lg border border-[#E5E0D8] dark:border-[#374151] hover:border-blue-600 font-medium"
+                        className="px-3 py-1.5 rounded-lg border border-[#E5E0D8] dark:border-[#374151] hover:border-blue-600 font-medium break-words"
                       >
                         {t.nameFa} ({t.nameEn})
                       </button>
@@ -134,7 +146,7 @@ export function SearchModal({
                             onSelectPerson(c.authorId);
                             onClose();
                           }}
-                          className="text-right font-semibold text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700"
+                          className="text-right font-semibold text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 break-words w-full"
                         >
                           {c.persianTitle}
                         </button>

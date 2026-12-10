@@ -73,11 +73,11 @@ export function ContentCard({
     <article className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 md:p-6 transition-colors">
       {/* Unboxed inline metadata line (Zero-Pill discipline) */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] mb-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => onSelectPerson(item.authorId)}
-            className="font-semibold text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
+            className="text-right font-semibold text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 dark:hover:text-blue-400 transition-colors break-words"
           >
             {item.authorNameFa}
             <span className="font-normal text-[#57534E] dark:text-[#9CA3AF] mr-1.5">
@@ -108,8 +108,8 @@ export function ContentCard({
       </div>
 
       {/* Headline + Original Title */}
-      <div className="mb-3">
-        <h3 className="text-lg md:text-xl font-semibold text-[#18181B] dark:text-[#F3F4F6] leading-snug">
+      <div className="mb-3 min-w-0">
+        <h3 className="text-lg md:text-xl font-semibold text-[#18181B] dark:text-[#F3F4F6] leading-snug break-words">
           {item.persianTitle}
         </h3>
         <p
@@ -121,7 +121,7 @@ export function ContentCard({
       </div>
 
       {/* Concise 2-4 sentence Persian summary */}
-      <p className="text-[15px] leading-relaxed text-[#27272A] dark:text-[#E5E7EB] mb-4">
+      <p className="text-[15px] leading-relaxed text-[#27272A] dark:text-[#E5E7EB] mb-4 break-words">
         {item.persianSummary}
       </p>
 
@@ -133,11 +133,11 @@ export function ContentCard({
           </div>
           <ul className="space-y-1.5 text-sm text-[#27272A] dark:text-[#D1D5DB]">
             {item.keyTakeaways.slice(0, 3).map((pt, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="text-blue-700 dark:text-blue-400 font-mono-tabular text-xs mt-1">
+              <li key={idx} className="flex items-start gap-2 min-w-0">
+                <span className="text-blue-700 dark:text-blue-400 font-mono-tabular text-xs mt-1 shrink-0">
                   0{idx + 1}.
                 </span>
-                <span>{pt}</span>
+                <span className="min-w-0 flex-1 break-words">{pt}</span>
               </li>
             ))}
           </ul>
@@ -223,7 +223,7 @@ export function ContentCard({
 
       {/* Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onToggleLike(item.id)}

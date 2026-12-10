@@ -288,7 +288,7 @@ export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
       )}
 
       {/* Admin Sub-Navigation */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+      <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
         {[
           { id: 'overview', label: 'داشبورد و گزارش‌ها' },
           { id: 'moderation', label: `صف بررسی (${dashboard.stats.pendingModeration})` },
@@ -335,9 +335,9 @@ export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
                 <li className="text-[#57534E]">هنوز رویدادی ثبت نشده است.</li>
               ) : (
                 dashboard.auditLogs.slice(0, 10).map((log) => (
-                  <li key={log.id} className="flex items-center justify-between py-1.5 border-b last:border-b-0 border-[#E5E0D8]/60 dark:border-[#1F2937]">
-                    <span className="font-mono-tabular">{log.action} {log.targetId ? `(${log.targetId})` : ''}</span>
-                    <span className="text-[#78716C] tabular-nums">{log.createdAt.slice(0, 16)}</span>
+                  <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b last:border-b-0 border-[#E5E0D8]/60 dark:border-[#1F2937]">
+                    <span className="font-mono-tabular min-w-0 break-all">{log.action} {log.targetId ? `(${log.targetId})` : ''}</span>
+                    <span className="text-[#78716C] tabular-nums shrink-0">{log.createdAt.slice(0, 16)}</span>
                   </li>
                 ))
               )}
@@ -399,12 +399,12 @@ export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
           ) : (
             <ul className="space-y-3">
               {unverifiedKols.map((p) => (
-                <li key={p.id} className="p-4 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] flex items-center justify-between gap-3 text-xs">
-                  <div>
+                <li key={p.id} className="p-4 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
                     <div className="font-bold">{p.nameFa} ({p.name})</div>
-                    <div className="text-[#57534E] mt-0.5">{p.shortBioFa}</div>
+                    <div className="text-[#57534E] mt-0.5 break-words">{p.shortBioFa}</div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleVerifyKol(p.id, 'verified')}
@@ -576,13 +576,13 @@ export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <form
             onSubmit={handleSaveAiConfig}
-            className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4 text-xs"
+            className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4 text-xs"
           >
             <h2 className="text-sm font-bold flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-blue-700" />
               <span>مرکز کنترل هوش مصنوعی</span>
             </h2>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="ai-model-inp" className="block mb-1">مدل فعال</label>
                 <input
@@ -647,14 +647,14 @@ export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
             </button>
           </form>
 
-          <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4 text-xs">
+          <div className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4 text-xs">
             <h2 className="text-sm font-bold flex items-center gap-1.5">
               <Sliders className="w-4 h-4 text-blue-700" />
               <span>تنظیم ضرایب الگوریتم رتبه‌بندی خوراک «برای شما»</span>
             </h2>
             {dashboard.rankingConfigs.map((rc) => (
               <div key={rc.id} className="p-3.5 rounded-lg border border-[#E5E0D8] dark:border-[#1F2937] space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-bold">حوزه: {rc.domain}</span>
                   <button
                     type="button"
@@ -664,7 +664,7 @@ export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
                     ذخیره ضرایب
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2 tabular-nums">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 tabular-nums">
                   <span>اولویت شخصی: {rc.personalPriorityWeight}</span>
                   <span>رتبه تحریریه: {rc.editorialPriorityWeight}</span>
                   <span>مرتبط‌بودن موضوع: {rc.topicRelevanceWeight}</span>

@@ -94,11 +94,11 @@ export function BriefingsAlertsView({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => setFrequency('daily')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md ${
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
               frequency === 'daily'
                 ? 'bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]'
                 : 'text-[#57534E] dark:text-[#9CA3AF]'
@@ -109,7 +109,7 @@ export function BriefingsAlertsView({
           <button
             type="button"
             onClick={() => setFrequency('weekly')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md ${
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
               frequency === 'weekly'
                 ? 'bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]'
                 : 'text-[#57534E] dark:text-[#9CA3AF]'
@@ -121,7 +121,7 @@ export function BriefingsAlertsView({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <section className="lg:col-span-8 space-y-6">
+        <section className="lg:col-span-8 min-w-0 space-y-6">
           {briefing && (
             <>
               <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5">
@@ -181,7 +181,7 @@ export function BriefingsAlertsView({
         </section>
 
         {/* Alerts Management Panel */}
-        <aside className="lg:col-span-4 space-y-4">
+        <aside className="lg:col-span-4 min-w-0 space-y-4">
           <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-bold flex items-center gap-1.5">
               <Bell className="w-4 h-4 text-blue-700 dark:text-blue-400" />
@@ -189,7 +189,7 @@ export function BriefingsAlertsView({
             </h2>
 
             <form onSubmit={handleAddAlert} className="space-y-3 pt-2 border-t border-[#E5E0D8]/70 dark:border-[#1F2937]">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select
                   aria-label="نوع هدف هشدار"
                   value={targetType}
@@ -198,7 +198,7 @@ export function BriefingsAlertsView({
                     setTargetType(next);
                     setTargetId(next === 'topic' ? topics[0]?.id || 'ai-agents' : allPeople[0]?.id || 'howard-marks');
                   }}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                  className="w-full min-w-0 max-w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
                 >
                   <option value="topic">موضوع</option>
                   <option value="person">متفکر</option>
@@ -207,7 +207,7 @@ export function BriefingsAlertsView({
                   aria-label="انتخاب هدف هشدار"
                   value={targetId}
                   onChange={(e) => setTargetId(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                  className="w-full min-w-0 max-w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
                 >
                   {targetType === 'topic'
                     ? topics.map((t) => <option key={t.id} value={t.id}>{t.nameFa}</option>)
@@ -241,15 +241,15 @@ export function BriefingsAlertsView({
                     key={al.id}
                     className="flex items-center justify-between gap-2 text-xs p-2.5 rounded-lg bg-[#F9F7F3] dark:bg-[#0B0F17]"
                   >
-                    <div>
-                      <div className={`font-medium ${al.isPaused ? 'line-through opacity-60' : ''}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className={`font-medium break-words ${al.isPaused ? 'line-through opacity-60' : ''}`}>
                         {al.label}
                       </div>
                       <div className="text-[11px] text-[#78716C]">
                         {al.isPaused ? 'متوقف‌شده' : 'فعال'}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         aria-label={al.isPaused ? `فعال‌سازی ${al.label}` : `توقف ${al.label}`}

@@ -161,7 +161,7 @@ export function CollectionsView({
         {collections.map((col) => (
           <article
             key={col.id}
-            className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl overflow-hidden flex flex-col justify-between"
+            className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl overflow-hidden flex flex-col justify-between"
           >
             <div>
               <div className="h-40 bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -202,11 +202,11 @@ export function CollectionsView({
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E5E0D8] dark:border-[#1F2937] flex items-center justify-between gap-2 text-xs">
+            <div className="px-5 py-3.5 border-t border-[#E5E0D8] dark:border-[#1F2937] flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-[#57534E] dark:text-[#9CA3AF] tabular-nums">
                 {col.followerCount} دنبال‌کننده
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => (isAuthed ? onFollowCollection(col.id) : onRequireAuth())}

@@ -96,7 +96,7 @@ export function MyActivityView({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+      <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
         {[
           { id: 'saved', label: `ذخیره‌شده‌های خصوصی (${activity?.saved.length ?? 0})` },
           { id: 'liked', label: `پسندیده‌ها (${activity?.liked.length ?? 0})` },
@@ -123,7 +123,7 @@ export function MyActivityView({
 
       {subTab === 'hidden' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-3">
+          <div className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-3">
             <h2 className="text-sm font-bold">محتواهای پنهان / کم‌اهمیت</h2>
             {!activity || activity.hiddenContent.length === 0 ? (
               <p className="text-xs text-[#57534E]">موردی پنهان نشده است.</p>
@@ -131,7 +131,7 @@ export function MyActivityView({
               <ul className="space-y-2.5 text-xs">
                 {activity.hiddenContent.map((hc) => (
                   <li key={hc.content_id} className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E0D8]/60 dark:border-[#1F2937]">
-                    <span>{hc.persian_title}</span>
+                    <span className="min-w-0 break-words">{hc.persian_title}</span>
                     <button
                       type="button"
                       onClick={() => handleUndoContent(hc.content_id)}
@@ -146,7 +146,7 @@ export function MyActivityView({
             )}
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-3">
+          <div className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-3">
             <h2 className="text-sm font-bold">متفکران پنهان‌شده</h2>
             {!activity || activity.hiddenPeople.length === 0 ? (
               <p className="text-xs text-[#57534E]">متفکری پنهان نشده است.</p>
@@ -154,7 +154,7 @@ export function MyActivityView({
               <ul className="space-y-2.5 text-xs">
                 {activity.hiddenPeople.map((hp) => (
                   <li key={hp.person_id} className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5E0D8]/60 dark:border-[#1F2937]">
-                    <span>{hp.name_fa} ({hp.name})</span>
+                    <span className="min-w-0 break-words">{hp.name_fa} ({hp.name})</span>
                     <button
                       type="button"
                       onClick={() => handleUnhidePerson(hp.person_id)}

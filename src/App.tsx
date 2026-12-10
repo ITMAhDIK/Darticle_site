@@ -234,10 +234,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9F7F3] dark:bg-[#0B0F17] text-[#18181B] dark:text-[#F3F4F6]">
+    <div className="min-h-screen min-w-0 flex flex-col bg-[#F9F7F3] dark:bg-[#0B0F17] text-[#18181B] dark:text-[#F3F4F6]">
       {/* Strict 3-Zone Top Navigation Contract */}
       <header className="sticky top-0 z-40 bg-[#F9F7F3]/95 dark:bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[#E5E0D8] dark:border-[#1F2937]">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-3 md:gap-8">
           {/* Zone 1: Single-element Brand Wordmark */}
           <button
             type="button"
@@ -272,7 +272,7 @@ export default function App() {
           </nav>
 
           {/* Zone 3: 1 primary action */}
-          <div className="shrink-0">
+          <div className="min-w-0 shrink-0">
             {user ? (
               <button
                 type="button"
@@ -282,7 +282,7 @@ export default function App() {
                   setUser(null);
                   setUniverses([]);
                 }}
-                className="px-4 py-1.5 text-xs font-medium rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] whitespace-nowrap shrink-0"
+                className="px-3 sm:px-4 py-1.5 text-xs font-medium rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] whitespace-nowrap max-w-[165px] sm:max-w-none truncate block"
               >
                 {user.displayName} · خروج
               </button>
@@ -406,7 +406,7 @@ export default function App() {
       </div>
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-6 py-8">
+      <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 md:py-8">
         {view === 'explore' && (
           <ExploreView
             items={feedItems}

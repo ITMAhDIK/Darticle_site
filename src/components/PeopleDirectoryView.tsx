@@ -205,7 +205,7 @@ export function PeopleDirectoryView({
 
       {/* Search & Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="lg:col-span-2 relative">
+        <div className="lg:col-span-2 relative min-w-0">
           <Search className="w-4 h-4 text-[#78716C] absolute right-3 top-1/2 -translate-y-1/2" />
           <label htmlFor="people-search" className="sr-only">جستجوی نام یا عنوان</label>
           <input
@@ -221,7 +221,7 @@ export function PeopleDirectoryView({
           aria-label="فیلتر بر اساس حوزه"
           value={domain}
           onChange={(e) => setDomain(e.target.value)}
-          className="px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
+          className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
         >
           {Object.entries(DOMAIN_LABELS).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
@@ -232,7 +232,7 @@ export function PeopleDirectoryView({
           aria-label="فیلتر بر اساس نقش"
           value={role}
           onChange={(e) => setRole(e.target.value)}
-          className="px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
+          className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
         >
           <option value="all">همه نقش‌ها</option>
           {roles.map((r) => (
@@ -240,12 +240,12 @@ export function PeopleDirectoryView({
           ))}
         </select>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 min-w-0">
           <select
             aria-label="وضعیت تایید"
             value={verification}
             onChange={(e) => setVerification(e.target.value)}
-            className="w-1/2 px-2.5 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
+            className="w-1/2 min-w-0 px-2.5 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
           >
             <option value="all">همه وضعیت‌ها</option>
             <option value="verified">تاییدشده</option>
@@ -255,7 +255,7 @@ export function PeopleDirectoryView({
             aria-label="مرتب‌سازی"
             value={sort}
             onChange={(e) => setSort(e.target.value as 'editorial' | 'wealth' | 'experience')}
-            className="w-1/2 px-2.5 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
+            className="w-1/2 min-w-0 px-2.5 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827]"
           >
             <option value="editorial">رتبه تحریریه</option>
             <option value="wealth">ثروت برآوردی</option>
@@ -271,15 +271,15 @@ export function PeopleDirectoryView({
             key={person.id}
             type="button"
             onClick={() => onSelectPerson(person.id)}
-            className="text-right bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] hover:border-blue-700/50 dark:hover:border-blue-500/50 rounded-xl p-5 transition-colors flex flex-col justify-between gap-4"
+            className="min-w-0 w-full text-right bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] hover:border-blue-700/50 dark:hover:border-blue-500/50 rounded-xl p-5 transition-colors flex flex-col justify-between gap-4"
           >
-            <div>
+            <div className="min-w-0 w-full">
               <div className="flex items-start justify-between gap-2 mb-2">
-                <div>
-                  <h3 className="text-base font-bold text-[#18181B] dark:text-[#F3F4F6]">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-bold text-[#18181B] dark:text-[#F3F4F6] break-words">
                     {person.nameFa}
                   </h3>
-                  <div dir="ltr" className="text-xs font-editorial-latin text-[#57534E] dark:text-[#9CA3AF] text-right">
+                  <div dir="ltr" className="text-xs font-editorial-latin text-[#57534E] dark:text-[#9CA3AF] text-right truncate">
                     {person.name}
                   </div>
                 </div>

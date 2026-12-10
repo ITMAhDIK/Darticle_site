@@ -683,8 +683,8 @@ export function NetworkView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
+          <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg max-w-full overflow-x-auto">
             <button
               type="button"
               onClick={() => setLayerMode('global')}
@@ -756,7 +756,7 @@ export function NetworkView({
           onSubmit={handleAddPersonalNodeAndEdge}
           className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
         >
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="p-node-name">
               نام فرد یا نهاد جدید (تاییدنشده)
             </label>
@@ -765,10 +765,10 @@ export function NetworkView({
               value={customPersonName}
               onChange={(e) => setCustomPersonName(e.target.value)}
               placeholder="مثلاً: پژوهشگر مستقل"
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="p-node-src">
               متصل به
             </label>
@@ -776,7 +776,7 @@ export function NetworkView({
               id="p-node-src"
               value={edgeSourceId}
               onChange={(e) => setEdgeSourceId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             >
               {allPeople.slice(0, 45).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -785,7 +785,7 @@ export function NetworkView({
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="p-edge-lbl">
               عنوان رابطه شخصی
             </label>
@@ -794,7 +794,7 @@ export function NetworkView({
               value={edgeLabelFa}
               onChange={(e) => setEdgeLabelFa(e.target.value)}
               placeholder="مثلاً: همکار پژوهشی"
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             />
           </div>
           <button
@@ -810,9 +810,9 @@ export function NetworkView({
       {showProposalModal && (
         <form
           onSubmit={handleProposeGlobal}
-          className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 grid grid-cols-1 md:grid-cols-6 gap-3 items-end"
+          className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 items-end"
         >
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="g-src">
               موجودیت مبدا
             </label>
@@ -820,7 +820,7 @@ export function NetworkView({
               id="g-src"
               value={edgeSourceId}
               onChange={(e) => setEdgeSourceId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             >
               {allPeople.slice(0, 50).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -829,7 +829,7 @@ export function NetworkView({
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="g-tgt">
               موجودیت مقصد
             </label>
@@ -837,7 +837,7 @@ export function NetworkView({
               id="g-tgt"
               value={edgeTargetId}
               onChange={(e) => setEdgeTargetId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             >
               {allPeople.slice(0, 50).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -846,7 +846,7 @@ export function NetworkView({
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="g-type">
               دسته‌بندی رابطه
             </label>
@@ -854,7 +854,7 @@ export function NetworkView({
               id="g-type"
               value={edgeRelTypeInput}
               onChange={(e) => setEdgeRelTypeInput(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 max-w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             >
               {RELATIONSHIP_TYPE_OPTIONS.filter((o) => o.value !== 'community_member').map((o) => (
                 <option key={o.value} value={o.value}>
@@ -863,7 +863,7 @@ export function NetworkView({
               ))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="g-lbl">
               توضیح کوتاه رابطه
             </label>
@@ -872,10 +872,10 @@ export function NetworkView({
               value={edgeLabelFa}
               onChange={(e) => setEdgeLabelFa(e.target.value)}
               placeholder="مثلاً: سرمایه‌گذار مشترک"
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="block text-xs mb-1" htmlFor="g-url">
               نشانی منبع/مدرک
             </label>
@@ -885,7 +885,7 @@ export function NetworkView({
               value={edgeEvidenceUrl}
               onChange={(e) => setEdgeEvidenceUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="w-full min-w-0 px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
             />
           </div>
           <button type="submit" className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-700 text-white">
@@ -932,18 +932,18 @@ export function NetworkView({
           </div>
 
           {/* Search + Quick Domain + Advanced Filters Toggle + Layout Selector */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="relative w-full sm:w-48 min-w-0">
               <Search className="w-3.5 h-3.5 text-[#78716C] absolute right-2.5 top-2.5 pointer-events-none" />
               <input
                 aria-label="جستجو درون گراف"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جستجو و پرش به گره..."
-                className="pr-8 pl-3 py-1.5 w-44 sm:w-48 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                className="pr-8 pl-3 py-1.5 w-full text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
               />
               {quickSearchSuggestions.length > 0 && (
-                <div className="absolute right-0 left-0 mt-1 z-30 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#374151] rounded-lg shadow-lg overflow-hidden">
+                <div className="absolute right-0 left-0 mt-1 z-30 max-h-60 overflow-y-auto bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#374151] rounded-lg shadow-lg">
                   {quickSearchSuggestions.map((hit) => (
                     <button
                       key={hit.id}
@@ -954,8 +954,8 @@ export function NetworkView({
                       }}
                       className="w-full text-right px-3 py-2 text-xs hover:bg-[#F1EDE5] dark:hover:bg-[#182235] flex items-center justify-between gap-2"
                     >
-                      <span className="font-medium text-[#18181B] dark:text-[#F3F4F6]">{hit.label}</span>
-                      <span className="text-[10px] text-[#78716C]">{ENTITY_TYPE_LABELS[hit.nodeType]}</span>
+                      <span className="font-medium text-[#18181B] dark:text-[#F3F4F6] truncate min-w-0">{hit.label}</span>
+                      <span className="text-[10px] text-[#78716C] shrink-0">{ENTITY_TYPE_LABELS[hit.nodeType]}</span>
                     </button>
                   ))}
                 </div>
@@ -966,7 +966,7 @@ export function NetworkView({
               aria-label="فیلتر حوزه در گراف"
               value={domainFilter}
               onChange={(e) => setDomainFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] max-w-full min-w-0"
             >
               <option value="all">همه حوزه‌ها</option>
               <option value="ai">هوش مصنوعی</option>
@@ -996,7 +996,7 @@ export function NetworkView({
               aria-label="انتخاب چیدمان گراف"
               value={explorationMode}
               onChange={(e) => setExplorationMode(e.target.value as ExplorationMode)}
-              className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+              className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] max-w-full min-w-0"
             >
               <option value="focus">چیدمان شعاعی</option>
               <option value="cluster">چیدمان خوشه‌ای</option>
@@ -1126,7 +1126,7 @@ export function NetworkView({
                 aria-label="انتخاب موجودیت مرکزی"
                 value={focusEntityId}
                 onChange={(e) => focusOnEntity(e.target.value)}
-                className="px-2.5 py-1 rounded-md border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] font-medium"
+                className="px-2.5 py-1 rounded-md border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] font-medium max-w-full min-w-0"
               >
                 {sortedSelectableNodes.map((n) => (
                   <option key={n.id} value={n.id}>
@@ -1208,7 +1208,7 @@ export function NetworkView({
 
         {explorationMode === 'path' && (
           <div className="pt-2.5 border-t border-[#E5E0D8]/70 dark:border-[#1F2937] flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               <label htmlFor="path-src" className="text-[#57534E] dark:text-[#9CA3AF]">
                 موجودیت اول:
               </label>
@@ -1216,7 +1216,7 @@ export function NetworkView({
                 id="path-src"
                 value={pathSourceId}
                 onChange={(e) => setPathSourceId(e.target.value)}
-                className="px-2.5 py-1 rounded-md border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                className="px-2.5 py-1 rounded-md border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] max-w-full min-w-0"
               >
                 {sortedSelectableNodes.map((n) => (
                   <option key={n.id} value={n.id}>
@@ -1234,7 +1234,7 @@ export function NetworkView({
                 id="path-tgt"
                 value={pathTargetId}
                 onChange={(e) => setPathTargetId(e.target.value)}
-                className="px-2.5 py-1 rounded-md border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                className="px-2.5 py-1 rounded-md border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] max-w-full min-w-0"
               >
                 {sortedSelectableNodes.map((n) => (
                   <option key={n.id} value={n.id}>
@@ -1283,7 +1283,7 @@ export function NetworkView({
       {/* Main Canvas + Contextual Details Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left / Center Interactive SVG Viewport */}
-        <div className="lg:col-span-8 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl overflow-hidden flex flex-col">
+        <div className="lg:col-span-8 min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl overflow-hidden flex flex-col">
           {/* Canvas Top Action Strip */}
           <div className="px-4 py-2.5 border-b border-[#E5E0D8] dark:border-[#1F2937] flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-3 text-[#57534E] dark:text-[#9CA3AF]">
@@ -1349,11 +1349,11 @@ export function NetworkView({
           )}
 
           {loading ? (
-            <div className="h-[460px] md:h-[540px] flex items-center justify-center text-xs text-[#78716C]">
+            <div className="h-[280px] sm:h-[380px] md:h-[480px] lg:h-[540px] flex items-center justify-center text-xs text-[#78716C]">
               در حال بارگذاری گراف دانش...
             </div>
           ) : renderedNodes.length === 0 ? (
-            <div className="h-[460px] md:h-[540px] flex flex-col items-center justify-center gap-3 text-center px-6">
+            <div className="h-[280px] sm:h-[380px] md:h-[480px] lg:h-[540px] flex flex-col items-center justify-center gap-3 text-center px-6">
               <p className="text-sm font-medium text-[#18181B] dark:text-[#F3F4F6]">
                 با فیلترهای فعلی گره یا پیوندی برای نمایش وجود ندارد.
               </p>
@@ -1370,7 +1370,7 @@ export function NetworkView({
               ref={svgRef}
               data-testid="knowledge-graph-svg"
               viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-              className="w-full h-[460px] md:h-[540px] select-none touch-none cursor-grab bg-[#FCFAF6] dark:bg-[#0D131F]"
+              className="w-full h-[280px] sm:h-[380px] md:h-[480px] lg:h-[540px] select-none touch-none cursor-grab bg-[#FCFAF6] dark:bg-[#0D131F]"
               onPointerDown={handlePointerDownBg}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -1712,7 +1712,7 @@ export function NetworkView({
         </div>
 
         {/* Right / Contextual Inspector Panel */}
-        <aside className="lg:col-span-4 space-y-4">
+        <aside className="lg:col-span-4 min-w-0 space-y-4">
           {/* Find Connection Structured Results */}
           {explorationMode === 'path' && activeViewModel.pathResult && (
             <div
@@ -1759,7 +1759,7 @@ export function NetworkView({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 pt-2 text-[11px] border-t border-[#E5E0D8]/70 dark:border-[#1F2937]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-[11px] border-t border-[#E5E0D8]/70 dark:border-[#1F2937]">
                 <div>
                   <span className="text-[#78716C]">پیوندهای مشترک: </span>
                   <strong className="tabular-nums">{activeViewModel.pathResult.commonConnectionIds.length}</strong>
@@ -1843,15 +1843,15 @@ export function NetworkView({
                 </div>
 
                 {selectedEdge.notes && (
-                  <p className="text-xs leading-relaxed text-[#27272A] dark:text-[#D1D5DB]">
+                  <p className="text-xs leading-relaxed text-[#27272A] dark:text-[#D1D5DB] break-words">
                     {selectedEdge.notes}
                   </p>
                 )}
 
                 {selectedEdge.evidenceSource && (
-                  <div className="pt-2 border-t border-[#E5E0D8]/70 dark:border-[#1F2937] space-y-1">
+                  <div className="pt-2 border-t border-[#E5E0D8]/70 dark:border-[#1F2937] space-y-1 min-w-0">
                     <div className="text-[11px] text-[#78716C]">منبع مستند:</div>
-                    <div className="font-medium text-[#18181B] dark:text-[#F3F4F6]">
+                    <div className="font-medium text-[#18181B] dark:text-[#F3F4F6] break-words">
                       {selectedEdge.evidenceSource}
                     </div>
                     {selectedEdge.evidenceUrl && (

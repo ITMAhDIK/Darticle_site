@@ -115,21 +115,21 @@ export function MyUniverseView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Sidebar: Lists & Create List */}
-        <aside className="lg:col-span-4 space-y-4">
+        <aside className="lg:col-span-4 min-w-0 space-y-4">
           <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-4 space-y-2">
             <h2 className="text-xs font-bold text-[#57534E] dark:text-[#9CA3AF] mb-2">فهرست‌های شما</h2>
             {lists.map((l) => (
-              <div key={l.id} className="flex items-center justify-between gap-2">
+              <div key={l.id} className="flex items-center justify-between gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={() => setSelectedListId(l.id)}
-                  className={`flex-1 text-right px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  className={`flex-1 min-w-0 text-right px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                     activeList?.id === l.id
                       ? 'bg-blue-700 text-white'
                       : 'hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937] text-[#18181B] dark:text-[#F3F4F6]'
                   }`}
                 >
-                  <div>{l.name}</div>
+                  <div className="truncate">{l.name}</div>
                   <div className="text-[11px] opacity-80 mt-0.5 tabular-nums">
                     {DOMAIN_LABELS[l.domain] ?? l.domain} · {l.items.length} متفکر
                   </div>
@@ -188,14 +188,14 @@ export function MyUniverseView({
         </aside>
 
         {/* Active List Ordering Canvas */}
-        <section className="lg:col-span-8 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 md:p-6 space-y-5">
+        <section className="lg:col-span-8 min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-4 sm:p-5 md:p-6 space-y-5">
           {!activeList ? (
             <p className="text-sm text-[#57534E]">فهرستی انتخاب نشده است.</p>
           ) : (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E0D8] dark:border-[#1F2937]">
-                <div>
-                  <h2 className="text-lg font-bold text-[#18181B] dark:text-[#F3F4F6]">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-[#18181B] dark:text-[#F3F4F6] break-words">
                     {activeList.name}
                   </h2>
                   <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
@@ -203,13 +203,13 @@ export function MyUniverseView({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
                   <label htmlFor="add-kol-select" className="sr-only">انتخاب متفکر برای افزودن</label>
                   <select
                     id="add-kol-select"
                     value={addPersonId}
                     onChange={(e) => setAddPersonId(e.target.value)}
-                    className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17] max-w-[200px]"
+                    className="flex-1 min-w-0 max-w-full sm:max-w-[220px] px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
                   >
                     <option value="">افزودن متفکر به فهرست...</option>
                     {allPeople
@@ -224,7 +224,7 @@ export function MyUniverseView({
                     type="button"
                     onClick={handleAddPerson}
                     disabled={!addPersonId}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-700 text-white disabled:opacity-40"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-700 text-white disabled:opacity-40 shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>افزودن</span>
@@ -255,12 +255,12 @@ export function MyUniverseView({
                         }}
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] bg-[#F9F7F3]/60 dark:bg-[#0B0F17]/60"
                       >
-                        <div className="flex items-start sm:items-center gap-3">
+                        <div className="flex items-start sm:items-center gap-3 min-w-0">
                           <GripVertical className="w-4 h-4 text-[#78716C] cursor-grab shrink-0 mt-1 sm:mt-0" />
-                          <span className="font-mono-tabular text-sm font-bold text-blue-700 dark:text-blue-400 w-6">
+                          <span className="font-mono-tabular text-sm font-bold text-blue-700 dark:text-blue-400 w-6 shrink-0">
                             #{idx + 1}
                           </span>
-                          <div>
+                          <div className="min-w-0">
                             <button
                               type="button"
                               onClick={() => onSelectPerson(person.id)}

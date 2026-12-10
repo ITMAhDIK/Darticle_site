@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { apiFetch, setMemoryUserToken } from '../api/client';
 
@@ -32,6 +32,15 @@ export function AuthOnboardingModal({ open, onClose, onAuthenticated }: AuthOnbo
   const [aiOrder, setAiOrder] = useState(INITIAL_AI_SUGGESTIONS);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -109,14 +118,22 @@ export function AuthOnboardingModal({ open, onClose, onAuthenticated }: AuthOnbo
       role="dialog"
       aria-modal="true"
       aria-label="ورود و شخصی‌سازی دارتیکل"
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="w-full max-w-lg bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-2xl p-6 space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#18181B] dark:text-[#F3F4F6]">
+      <div className="w-full sm:max-w-lg max-h-[90dvh] overflow-y-auto bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-t-2xl sm:rounded-2xl p-4 sm:p-6 space-y-5 shadow-2xl">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-bold text-[#18181B] dark:text-[#F3F4F6] min-w-0">
             {mode === 'onboarding' ? 'شخصی‌سازی فهرست پیشنهادی تحریریه' : 'ورود به فضای پژوهشی دارتیکل'}
           </h2>
-          <button type="button" aria-label="بستن پنجره ورود" onClick={onClose} className="p-1.5 rounded-lg hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937]">
+          <button
+            type="button"
+            aria-label="بستن پنجره ورود"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937] shrink-0"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -130,13 +147,13 @@ export function AuthOnboardingModal({ open, onClose, onAuthenticated }: AuthOnbo
               {aiOrder.map((item, idx) => (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#E5E0D8] dark:border-[#374151] text-xs"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[#E5E0D8] dark:border-[#374151] text-xs"
                 >
-                  <span>
+                  <span className="min-w-0 break-words">
                     <strong className="font-mono-tabular ml-2">#{idx + 1}</strong>
                     {item.name}
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       aria-label={`بالا بردن ${item.name}`}
@@ -157,7 +174,7 @@ export function AuthOnboardingModal({ open, onClose, onAuthenticated }: AuthOnbo
                 </li>
               ))}
             </ul>
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <button
                 type="button"
                 onClick={async () => {
@@ -180,7 +197,7 @@ export function AuthOnboardingModal({ open, onClose, onAuthenticated }: AuthOnbo
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+            <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setMode('register')}
@@ -281,16 +298,16 @@ export function AuthOnboardingModal({ open, onClose, onAuthenticated }: AuthOnbo
               </button>
             </form>
 
-            <div className="pt-3 border-t border-[#E5E0D8] dark:border-[#1F2937] flex items-center justify-between gap-2">
+            <div className="pt-3 border-t border-[#E5E0D8] dark:border-[#1F2937] flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleGuestStart}
                 disabled={loading}
-                className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                className="text-right text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
               >
                 شروع سریع با حساب مهمان (بدون نیاز به ثبت ایمیل)
               </button>
-              <button type="button" onClick={onClose} className="text-xs text-[#57534E]">
+              <button type="button" onClick={onClose} className="text-xs text-[#57534E] shrink-0">
                 مرور بدون ورود
               </button>
             </div>

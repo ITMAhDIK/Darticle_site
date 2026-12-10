@@ -111,7 +111,7 @@ export function PersonProfileView({
           <span>{backLabel ?? 'بازگشت به فهرست'}</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onAddToUniverse(person.id)}
@@ -132,9 +132,9 @@ export function PersonProfileView({
       </div>
 
       {/* Research Identity Header */}
-      <section className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-2xl p-6 md:p-8 space-y-6">
+      <section className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-2xl p-4 sm:p-6 md:p-8 space-y-6">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3 mb-2">
               <h1 className="text-2xl md:text-3xl font-bold text-[#18181B] dark:text-[#F3F4F6]">
                 {person.nameFa}
@@ -264,7 +264,7 @@ export function PersonProfileView({
 
       {/* Content & Timeline Tabs */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
           {[
             { id: 'articles', label: `مقالات (${articles.length})` },
             { id: 'interviews', label: `مصاحبه‌ها (${interviews.length})` },
@@ -288,7 +288,7 @@ export function PersonProfileView({
 
         {activeTab === 'timeline' ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
+            <div className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
               <h2 className="text-sm font-bold text-[#18181B] dark:text-[#F3F4F6]">
                 روند زمانی باورها و مواضع مستند
               </h2>
@@ -300,7 +300,7 @@ export function PersonProfileView({
                 <ul className="space-y-4">
                   {person.beliefsTimeline.map((b) => (
                     <li key={b.id} className="pb-4 border-b last:border-b-0 border-[#E5E0D8]/60 dark:border-[#1F2937]">
-                      <div className="flex items-center justify-between text-xs text-[#57534E] dark:text-[#9CA3AF] mb-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] mb-1">
                         <button
                           type="button"
                           onClick={() => onSelectTopic(b.topicId)}
@@ -310,15 +310,15 @@ export function PersonProfileView({
                         </button>
                         <span className="tabular-nums">{formatPersianDate(b.date)}</span>
                       </div>
-                      <p className="text-sm text-[#18181B] dark:text-[#F3F4F6] mb-1.5">{b.summaryFa}</p>
+                      <p className="text-sm text-[#18181B] dark:text-[#F3F4F6] mb-1.5 break-words">{b.summaryFa}</p>
                       <a
                         href={b.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-[#57534E] hover:text-blue-700 inline-flex items-center gap-1"
+                        className="text-xs text-[#57534E] hover:text-blue-700 inline-flex items-center gap-1 break-words max-w-full"
                       >
-                        <span>منبع: {b.sourceTitle}</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <span className="break-words">منبع: {b.sourceTitle}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
                     </li>
                   ))}
@@ -326,7 +326,7 @@ export function PersonProfileView({
               )}
             </div>
 
-            <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
+            <div className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
               <h2 className="text-sm font-bold text-[#18181B] dark:text-[#F3F4F6]">
                 پیوندها و عضویت‌های سازمانی تاییدشده
               </h2>

@@ -19,67 +19,74 @@ function ensureNetworkSeedSync(): void {
   const db = getDb();
   const now = '2026-12-10T07:00:00Z';
 
-  const upsertOrg = db.prepare(
-    `INSERT OR IGNORE INTO organizations (id, name, name_fa, org_type, domain, description_fa, website)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  );
-  for (const o of SEED_ORGANIZATIONS) {
-    upsertOrg.run(o.id, o.name, o.nameFa, o.orgType, o.domain, o.descriptionFa, o.website ?? null);
-  }
-
-  const upsertComm = db.prepare(
-    `INSERT INTO communities (id, name, name_fa, description_fa, domain, member_person_ids_json)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-       name = excluded.name,
-       name_fa = excluded.name_fa,
-       description_fa = excluded.description_fa,
-       domain = excluded.domain,
-       member_person_ids_json = excluded.member_person_ids_json`
-  );
-  for (const c of SEED_COMMUNITIES) {
-    upsertComm.run(c.id, c.name, c.nameFa, c.descriptionFa, c.domain, JSON.stringify(c.memberPersonIds));
-  }
-
-  const upsertRel = db.prepare(
-    `INSERT INTO relationships (
-      id, source_id, target_id, source_type, target_type, relationship_type,
-      relationship_label_fa, status, evidence_source, evidence_url,
-      start_date, end_date, confidence, notes, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      source_id = excluded.source_id,
-      target_id = excluded.target_id,
-      source_type = excluded.source_type,
-      target_type = excluded.target_type,
-      relationship_type = excluded.relationship_type,
-      relationship_label_fa = excluded.relationship_label_fa,
-      status = excluded.status,
-      evidence_source = excluded.evidence_source,
-      evidence_url = excluded.evidence_url,
-      start_date = excluded.start_date,
-      end_date = excluded.end_date,
-      confidence = excluded.confidence,
-      notes = excluded.notes`
-  );
-  for (const r of SEED_RELATIONSHIPS) {
-    upsertRel.run(
-      r.id,
-      r.sourceId,
-      r.targetId,
-      r.sourceType,
-      r.targetType,
-      r.relationshipType,
-      r.relationshipLabelFa,
-      r.status,
-      r.evidenceSource,
-      r.evidenceUrl,
-      r.startDate,
-      r.endDate,
-      r.confidence,
-      r.notes,
-      now
+  db.exec('BEGIN');
+  try {
+    const upsertOrg = db.prepare(
+      `INSERT OR IGNORE INTO organizations (id, name, name_fa, org_type, domain, description_fa, website)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
+    for (const o of SEED_ORGANIZATIONS) {
+      upsertOrg.run(o.id, o.name, o.nameFa, o.orgType, o.domain, o.descriptionFa, o.website ?? null);
+    }
+
+    const upsertComm = db.prepare(
+      `INSERT INTO communities (id, name, name_fa, description_fa, domain, member_person_ids_json)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         name_fa = excluded.name_fa,
+         description_fa = excluded.description_fa,
+         domain = excluded.domain,
+         member_person_ids_json = excluded.member_person_ids_json`
+    );
+    for (const c of SEED_COMMUNITIES) {
+      upsertComm.run(c.id, c.name, c.nameFa, c.descriptionFa, c.domain, JSON.stringify(c.memberPersonIds));
+    }
+
+    const upsertRel = db.prepare(
+      `INSERT INTO relationships (
+        id, source_id, target_id, source_type, target_type, relationship_type,
+        relationship_label_fa, status, evidence_source, evidence_url,
+        start_date, end_date, confidence, notes, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        source_id = excluded.source_id,
+        target_id = excluded.target_id,
+        source_type = excluded.source_type,
+        target_type = excluded.target_type,
+        relationship_type = excluded.relationship_type,
+        relationship_label_fa = excluded.relationship_label_fa,
+        status = excluded.status,
+        evidence_source = excluded.evidence_source,
+        evidence_url = excluded.evidence_url,
+        start_date = excluded.start_date,
+        end_date = excluded.end_date,
+        confidence = excluded.confidence,
+        notes = excluded.notes`
+    );
+    for (const r of SEED_RELATIONSHIPS) {
+      upsertRel.run(
+        r.id,
+        r.sourceId,
+        r.targetId,
+        r.sourceType,
+        r.targetType,
+        r.relationshipType,
+        r.relationshipLabelFa,
+        r.status,
+        r.evidenceSource,
+        r.evidenceUrl,
+        r.startDate,
+        r.endDate,
+        r.confidence,
+        r.notes,
+        now
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
   }
 }
 

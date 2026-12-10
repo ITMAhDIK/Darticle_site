@@ -91,7 +91,7 @@ export function ExploreView({
 
       {/* Primary Controls Bar: Feed Tabs + Filters */}
       <section className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-[#E5E0D8] dark:border-[#1F2937]">
-        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit">
+        <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
           {[
             { id: 'for_you', label: 'برای شما' },
             { id: 'latest', label: 'تازه‌ترین‌ها' },
@@ -112,13 +112,13 @@ export function ExploreView({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <label className="sr-only" htmlFor="explore-domain-filter">فیلتر حوزه</label>
           <select
             id="explore-domain-filter"
             value={domainFilter}
             onChange={(e) => onChangeDomain(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]"
+            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6] max-w-full min-w-0"
           >
             <option value="all">همه حوزه‌ها</option>
             <option value="ai">هوش مصنوعی</option>
@@ -132,7 +132,7 @@ export function ExploreView({
             id="explore-type-filter"
             value={typeFilter}
             onChange={(e) => onChangeType(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]"
+            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6] max-w-full min-w-0"
           >
             <option value="all">همه قالب‌ها</option>
             <option value="article">مقاله</option>
@@ -145,7 +145,7 @@ export function ExploreView({
             id="explore-topic-filter"
             value={topicFilter}
             onChange={(e) => onChangeTopic(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]"
+            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6] max-w-full min-w-0"
           >
             <option value="all">همه موضوعات</option>
             {topics.map((tp) => (
@@ -160,7 +160,7 @@ export function ExploreView({
             id="explore-date-filter"
             value={dateFilter}
             onChange={(e) => onChangeDate(e.target.value)}
-            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]"
+            className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6] max-w-full min-w-0"
           >
             <option value="all">کل بازه انتشار</option>
             <option value="24h">۲۴ ساعت اخیر</option>
@@ -171,7 +171,7 @@ export function ExploreView({
 
       {/* Main Two-Column Editorial Canvas (Main Feed + Intelligence Rail) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 min-w-0 space-y-5">
           {loading ? (
             <div className="space-y-4">
               {[1, 2, 3].map((k) => (
@@ -238,7 +238,7 @@ export function ExploreView({
         </div>
 
         {/* Right Intelligence Margin Rail */}
-        <aside className="lg:col-span-4 space-y-6">
+        <aside className="lg:col-span-4 min-w-0 space-y-6">
           {/* Trending Topics */}
           <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#18181B] dark:text-[#F3F4F6] pb-3 mb-3 border-b border-[#E5E0D8] dark:border-[#1F2937]">
@@ -253,7 +253,7 @@ export function ExploreView({
                     <button
                       type="button"
                       onClick={() => onSelectTopic(topic.id)}
-                      className="text-right text-sm font-medium text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
+                      className="min-w-0 text-right text-sm font-medium text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 dark:hover:text-blue-400 transition-colors"
                     >
                       {topic.nameFa}
                     </button>
@@ -313,11 +313,11 @@ export function ExploreView({
                     onClick={() => onSelectPerson(p.id)}
                     className="w-full text-right flex items-center justify-between gap-2 group"
                   >
-                    <div>
-                      <div className="text-sm font-medium text-[#18181B] dark:text-[#F3F4F6] group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-[#18181B] dark:text-[#F3F4F6] group-hover:text-blue-700 dark:group-hover:text-blue-400 truncate">
                         {p.nameFa}
                       </div>
-                      <div className="text-xs text-[#57534E] dark:text-[#9CA3AF] truncate max-w-[210px]">
+                      <div className="text-xs text-[#57534E] dark:text-[#9CA3AF] truncate">
                         {p.titleFa}
                       </div>
                     </div>
