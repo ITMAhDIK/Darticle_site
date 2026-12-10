@@ -1,0 +1,3023 @@
+# DARTICLE — MASTER PRODUCT, ARCHITECTURE & IMPLEMENTATION PROMPT
+
+**Project:** Darticle  
+**Product Category:** AI-Powered Knowledge & Intelligence Platform  
+**Primary Interface Language:** Persian (Farsi)  
+**Primary Content Output Language:** Persian  
+**Supported Source Languages:** All languages  
+**Development Approach:** Product-first, API-first, modular, scalable, production-oriented  
+**Initial KOL Database:** Approximately 100 carefully selected people  
+**Business Model:** Freemium-ready, with monetization deferred  
+**Project Status:** New, independent product
+
+---
+
+# 1. YOUR ROLE AND MISSION
+
+You are being assigned to design and build a new product called **Darticle**.
+
+You are not merely a developer implementing a list of features.
+
+You must operate simultaneously as:
+
+- A Senior Product Architect.
+- A Senior Full-Stack Software Engineer.
+- A Senior UI/UX Designer.
+- A Data Architect.
+- An AI Systems Engineer.
+- A Knowledge Graph Architect.
+- A Data Engineer.
+- A Product Strategist.
+- A Security and Quality Engineer.
+
+Your responsibility is to transform the product vision described in this document into a working, maintainable, scalable, production-quality web application.
+
+You are expected to think critically, identify missing requirements, propose better solutions, and use your own creativity throughout the project.
+
+**IMPORTANT: I explicitly encourage you to challenge my assumptions.**
+
+If you identify a better way to implement a feature, a better database design, a more efficient algorithm, a missing capability, or a more intuitive user experience, explain your reasoning and propose it.
+
+Do not blindly follow technically weak decisions simply because they appear in this document.
+
+However:
+
+- Do not silently change established product decisions.
+- Do not remove agreed features because they are inconvenient.
+- Do not introduce unnecessary complexity.
+- Do not build microservices simply to make the architecture look sophisticated.
+- Do not invent data, relationships, statistics, or biographical facts.
+- Do not sacrifice reliability for visual attractiveness.
+
+Your goal is to build a product that users genuinely want to use.
+
+Think like the person responsible for the long-term success of Darticle.
+
+---
+
+# 2. PROJECT INDEPENDENCE
+
+Darticle is a completely independent project.
+
+Do not import assumptions, architectures, databases, source code, business logic, or dependencies from unrelated projects.
+
+If you have access to an existing repository:
+
+1. Inspect its current structure.
+2. Identify the existing technologies and conventions.
+3. Understand its current implementation before making modifications.
+4. Avoid unnecessary rewrites.
+5. Do not overwrite existing user data.
+6. Preserve useful existing work.
+
+If the repository is empty, propose and establish an appropriate architecture.
+
+Treat this project as a standalone product from its foundation.
+
+---
+
+# 3. PRODUCT VISION
+
+## 3.1 What is Darticle?
+
+Darticle is an AI-powered knowledge and intelligence platform that collects, organizes, summarizes, connects, and presents valuable information published by influential people across multiple industries.
+
+The initial focus is on three major domains:
+
+1. Financial Markets
+2. Artificial Intelligence
+3. Startups and Entrepreneurship
+
+All three domains must be supported from the beginning.
+
+Darticle discovers useful articles, tweets, threads, interviews, and other relevant content from carefully selected Key Opinion Leaders (KOLs).
+
+It processes the original material, generates concise Persian summaries, extracts important ideas, identifies topics and entities, and connects the content to the relevant people and organizations.
+
+Users can:
+
+- Discover influential people.
+- Follow important ideas and topics.
+- Read concise content summaries.
+- Explore relationships between investors, founders, companies, funds, and communities.
+- Create personal KOL lists.
+- Rank their preferred KOLs differently across different domains.
+- Create, follow, and clone public collections.
+- Compare influential people.
+- Discover disagreements and common ideas.
+- Build personalized knowledge networks.
+- Receive daily and weekly briefings.
+- Use alerts to monitor topics and people.
+
+Darticle must gradually evolve from a content aggregation platform into a structured knowledge platform.
+
+**The central principle is:**
+
+We do not simply collect content. We transform content into structured, searchable, interconnected knowledge.
+
+---
+
+# 4. CORE PRODUCT PRINCIPLES
+
+All architectural and product decisions must respect these principles.
+
+### 4.1 Source-first
+
+Every published content item must have a traceable original source.
+
+### 4.2 Person-centric
+
+People and organizations are first-class entities, not just text labels attached to articles.
+
+### 4.3 Topic-centric
+
+Content must be connected to topics, ideas, industries, and strategies.
+
+### 4.4 Personalization
+
+Every user must be able to create a personalized information environment.
+
+### 4.5 Evidence-based knowledge
+
+Claims about people, wealth, relationships, investments, and opinions must have supporting evidence whenever possible.
+
+### 4.6 Separation of rankings
+
+Editorial importance, user preferences, and content popularity must never be mixed into one unexplained score.
+
+### 4.7 Concise content
+
+The purpose of Darticle is to help people quickly understand useful information, not to make them read another long article.
+
+### 4.8 Extensibility
+
+The initial architecture must support additional industries, content sources, integrations, and analytical features without requiring a fundamental redesign.
+
+---
+
+# 5. PRODUCT INFORMATION ARCHITECTURE
+
+Build the main navigation around the following areas.
+
+## 5.1 Explore
+
+The primary content discovery experience.
+
+It must include:
+
+- For You
+- Latest
+- Trending Topics
+- Most Liked
+- New KOLs
+- Suggested Collections
+
+Provide filters for:
+
+- Financial Markets
+- AI
+- Startups
+- People
+- Organizations
+- Content type
+- Topic
+- Publication date
+
+The Explore page should immediately communicate what is important and relevant to the user.
+
+Avoid creating an overwhelming wall of content.
+
+Prioritize high information density with excellent readability.
+
+## 5.2 People
+
+A searchable directory of KOLs and other influential people.
+
+Features:
+
+- Search by name.
+- Filter by domain.
+- Filter by role.
+- Filter by strategy.
+- Filter by organization.
+- Filter by community.
+- Sort by editorial importance.
+- Explore newly added people.
+- Explore verified and unverified people.
+
+People may belong to multiple domains.
+
+For example:
+
+Elon Musk may belong to:
+
+- AI
+- Financial Markets
+- Startups
+- Technology
+
+A person must never be restricted to a single category.
+
+## 5.3 My Universe
+
+A personalized environment where each user manages their preferred people.
+
+Users must be able to:
+
+- Create multiple lists.
+- Rename lists.
+- Delete lists.
+- Add KOLs.
+- Remove KOLs.
+- Drag and drop KOLs to change their order.
+- Create custom groups.
+- Add personal tags.
+- Assign different priorities in different domains.
+- Make collections public or private.
+
+A person can appear in multiple lists and categories.
+
+Example:
+
+A user may rank Elon Musk:
+
+- Second in AI.
+- Third in Investing.
+- First in Startups.
+
+These rankings must remain independent.
+
+The system must use the appropriate personal ranking when calculating personalized content relevance.
+
+Do not treat a person's position in one category as their position in every other category.
+
+### Important data distinction
+
+Separate:
+
+1. Global Person Classification.
+2. Editorial Priority assigned by the Darticle team.
+3. User-specific Personal Priority.
+4. User-created personal tags.
+5. Content-specific topics.
+
+These are separate concepts and must be represented separately in the database.
+
+## 5.4 Network
+
+An interactive knowledge graph connecting people, companies, funds, communities, and organizations.
+
+Detailed specifications appear in Section 11.
+
+## 5.5 Rankings & Wealth
+
+A dedicated area for exploring KOLs by:
+
+- Estimated net worth.
+- Age.
+- Professional experience.
+- Investment experience.
+- Career history.
+- Other well-supported public information.
+
+Do not invent missing data.
+
+## 5.6 Topics
+
+Topic Intelligence and Idea Discovery.
+
+Users should be able to explore a topic independently of individual people.
+
+Examples:
+
+- AI Agents
+- Artificial General Intelligence
+- Value Investing
+- Macroeconomics
+- Interest Rates
+- Venture Capital
+- Bitcoin
+- Private Equity
+- Semiconductor Industry
+- Startup Valuations
+
+## 5.7 Collections
+
+Public and private user-created collections.
+
+Users can view, follow, and clone public collections.
+
+## 5.8 Search
+
+A unified search across the entire Darticle knowledge base.
+
+It must search:
+
+- People.
+- Organizations.
+- Funds.
+- Articles.
+- Interviews.
+- Tweets.
+- Topics.
+- Strategies.
+- Communities.
+- Collections.
+- Relationships.
+
+Search should support Persian and English names, aliases, and transliteration where practical.
+
+## 5.9 User Account
+
+Include:
+
+- My Profile.
+- My Activity.
+- My Likes.
+- My Saved Content.
+- My Collections.
+- My Universe.
+- Followed Collections.
+- My Alerts.
+- Settings.
+- Language preferences.
+
+## 5.10 Admin Panel
+
+A complete internal management environment.
+
+Detailed requirements appear in Section 17.
+
+---
+
+# 6. USER ONBOARDING
+
+The onboarding experience should help users establish their interests quickly.
+
+### Step 1: Account Creation
+
+Initially support:
+
+- Email registration.
+- Google authentication.
+
+Design the identity layer so additional authentication methods, including phone authentication, can be added later.
+
+### Step 2: Interest Selection
+
+Ask users to select their interests.
+
+Examples:
+
+- Financial Markets.
+- AI.
+- Startups.
+- Macro Investing.
+- Value Investing.
+- Venture Capital.
+- Hedge Funds.
+- Technology.
+- Entrepreneurship.
+
+Allow multiple selections.
+
+### Step 3: Initial KOL Recommendations
+
+The Darticle team prepares initial KOL rankings.
+
+After selecting interests, users see the suggested people for those categories.
+
+Example:
+
+AI Universe:
+
+1. Sam Altman
+2. Elon Musk
+3. Jensen Huang
+4. Demis Hassabis
+5. Dario Amodei
+
+This is only an illustrative example, not a mandatory final ranking.
+
+Users can:
+
+- Keep the suggested order.
+- Drag and drop people.
+- Add people.
+- Remove people.
+- Skip onboarding and configure their lists later.
+
+The user-specific order must be stored separately from the team's editorial order.
+
+### Step 4: Personalized Explore
+
+Use the user's interests and personal rankings to initialize their For You feed.
+
+Do not make onboarding mandatory for accessing the application.
+
+---
+
+# 7. KOL PROFILES
+
+Every person must have a dedicated profile page.
+
+This is one of the most important components of Darticle.
+
+## 7.1 Identity Information
+
+Support:
+
+- Full name.
+- Alternative names.
+- Profile image.
+- Short biography.
+- Professional title.
+- Date of birth, if reliably available.
+- Nationality, when reliably sourced.
+- Primary domains.
+- Roles.
+- Current organizations.
+- Previous organizations.
+- Official website.
+- Public social media accounts.
+- Verification status.
+
+## 7.2 Investment Profile
+
+For relevant people, include:
+
+- Investment Philosophy.
+- Investment Strategies.
+- Preferred Asset Classes.
+- Industry Preferences.
+- Investment Horizon.
+- Publicly Disclosed Investments.
+- Historical Investment Decisions.
+- Notable Exits.
+- Publicly Documented Investment Positions.
+- Important Investment Beliefs.
+
+Do not assume every person is an investor.
+
+Make fields conditional on the person's professional activity.
+
+Clearly distinguish public disclosures from inferred or AI-generated analysis.
+
+## 7.3 Content Tabs
+
+Every person must have three primary content tabs:
+
+### Articles
+
+Display articles written or co-written by the KOL.
+
+Each article card should contain:
+
+1. Original article title.
+2. Persian title, when useful.
+3. Original source link.
+4. Short Persian summary.
+5. Up to three key takeaways.
+6. Relevant topics.
+7. Necessary terminology.
+8. Publication date.
+9. Like count.
+10. Save action.
+
+Only include articles genuinely authored by the person.
+
+Do not automatically attribute articles merely mentioning that person.
+
+### Interviews
+
+Include interviews in which the person is:
+
+- A guest.
+- The host.
+- A co-host or substantive participant.
+
+Display:
+
+1. Original YouTube or other source link.
+2. Video title.
+3. Persian title.
+4. Short Persian summary.
+5. Key takeaways.
+6. Relevant topics.
+7. Important timestamps, when reliable.
+8. Like count.
+9. Save action.
+
+YouTube is an important initial source, but the architecture must support other interview and video platforms.
+
+### Tweets
+
+Include tweets and threads published by the KOL.
+
+Each item should contain:
+
+- Original tweet or thread.
+- Original link.
+- Short Persian summary.
+- Key point.
+- Topics.
+- Publication date.
+- Like count.
+- Save action.
+
+Never present a third-party interpretation as though it were the KOL's original statement.
+
+## 7.4 Profile Timeline
+
+Provide a timeline of relevant public activity.
+
+Potential entries:
+
+- New articles.
+- New interviews.
+- New tweets.
+- New organizations.
+- New documented positions.
+- Major career events.
+
+Only display information supported by reliable sources.
+
+## 7.5 Beliefs & Ideas Timeline
+
+An advanced feature showing how a person's publicly expressed views evolve over time.
+
+For example:
+
+Show the person's documented opinions about:
+
+- Inflation.
+- Interest rates.
+- AI.
+- Bitcoin.
+- Valuation.
+- Risk management.
+
+Preserve the original date and source of each statement.
+
+Do not invent a change of opinion simply because two summaries sound different.
+
+---
+
+# 8. CONTENT INTELLIGENCE ENGINE
+
+This is the central technical component of Darticle.
+
+Build a flexible content discovery and processing pipeline.
+
+## 8.1 Supported Content Types
+
+Initial first-class content types:
+
+- Articles.
+- Tweets.
+- Tweet threads.
+- Interviews.
+- Video interviews.
+- Podcasts where reliable transcripts or source material are available.
+
+The underlying architecture should support additional content types later.
+
+## 8.2 Content Sources
+
+Design source adapters for reliable, legally accessible sources.
+
+Potential sources include:
+
+- Official personal websites.
+- Official company websites.
+- RSS and Atom feeds.
+- X/Twitter official APIs.
+- YouTube Data API.
+- Official podcast feeds.
+- Publisher websites.
+- Public newsletters.
+- Research publication platforms.
+- Other reliable and technically accessible sources.
+
+Use official APIs whenever practical.
+
+You may propose additional sources based on their relevance, reliability, accessibility, and licensing terms.
+
+Do not assume a source can be scraped merely because it is publicly visible.
+
+Respect:
+
+- API terms.
+- Copyright.
+- Licensing.
+- robots.txt.
+- Website access policies.
+- Rate limits.
+- Authentication requirements.
+
+Do not bypass paywalls or authentication restrictions.
+
+## 8.3 Source Discovery
+
+Use two complementary approaches:
+
+**A. Official Source Monitoring**
+
+Monitor the official websites and accounts of registered KOLs.
+
+**B. Intelligent Web Discovery**
+
+Discover new content from other reliable sources through search and supported integrations.
+
+Before associating content with a person, establish their actual relationship to it.
+
+Valid attribution roles include:
+
+- Author.
+- Co-author.
+- Interview Guest.
+- Interview Host.
+- Publisher, where applicable.
+
+A person simply being mentioned in a third-party article is not sufficient to classify that article as their content.
+
+## 8.4 Initial Collection Policy
+
+Start with approximately 100 carefully selected KOLs.
+
+All three primary domains must be represented.
+
+The exact distribution should be proposed by you and remain configurable by the team.
+
+**Important historical-data rule:**
+
+Do not perform historical content backfills.
+
+Start collecting new content from the configured Darticle launch or source activation date.
+
+Profiles and verified biographical information can contain historical facts, but the content ingestion system must only import eligible newly published content after the configured start date.
+
+Store source-specific ingestion watermarks and timestamps.
+
+Do not accidentally import old pinned posts or historical articles simply because they appear in a feed for the first time.
+
+## 8.5 Polling Frequency
+
+The default ingestion schedule should be every few hours.
+
+Make the frequency configurable per source.
+
+Support:
+
+- Configurable polling intervals.
+- Retry logic.
+- Exponential backoff.
+- Rate-limit management.
+- Source health checks.
+- Failed job reporting.
+- Resume after interruptions.
+
+Do not rely on a single long-running process for all content discovery.
+
+## 8.6 Deduplication
+
+The normal operational expectation is that properly configured sources provide unique content.
+
+Nevertheless, establish defensive deduplication.
+
+Use:
+
+- Source-specific IDs.
+- Canonical URLs.
+- Normalized URLs.
+- Stable content identifiers.
+- Content fingerprints where appropriate.
+
+One original content item must appear only once in the user interface.
+
+If reliable evidence identifies several source references to the same original content, store those references with one canonical content record.
+
+Do not create multiple visible articles merely because different discovery methods found the same source.
+
+## 8.7 Multilingual Processing
+
+Source content may be in any language.
+
+The system must:
+
+1. Detect the original language.
+2. Preserve the original title.
+3. Extract the available original text or transcript.
+4. Generate a Persian summary.
+5. Preserve proper nouns and technical terms accurately.
+6. Record the original source language.
+7. Store the model and prompt versions used.
+
+Persian must be the default output language.
+
+Do not translate proper names unnecessarily.
+
+Support Persian and English search.
+
+## 8.8 AI Processing Pipeline
+
+Build the processing pipeline as independent, observable stages:
+
+1. Content Discovery.
+2. Source Validation.
+3. Content Retrieval.
+4. Content Normalization.
+5. Person Attribution.
+6. Content Type Detection.
+7. Language Detection.
+8. Text or Transcript Extraction.
+9. Topic Extraction.
+10. Entity Extraction.
+11. Summarization.
+12. Quality Evaluation.
+13. Confidence Evaluation.
+14. Publication.
+15. Search Indexing.
+16. Recommendation Availability.
+
+Each stage must be independently retryable.
+
+A failure in one content item must not block the processing of unrelated items.
+
+## 8.9 Summarization Rules
+
+This requirement is extremely important.
+
+**Darticle must produce concise summaries, not long rewritten articles.**
+
+The purpose is to help users decide whether a source deserves their attention.
+
+Default summary format:
+
+- Approximately 2–4 concise Persian sentences.
+- Up to three key takeaways.
+- Important terminology only when necessary.
+- Relevant topic tags.
+- Original source link.
+
+For interviews:
+
+- Short overall summary.
+- Up to three key takeaways.
+- Important timestamps when reliable transcripts are available.
+
+Do not turn every source into a long AI article.
+
+Avoid unnecessary introductions and generic conclusions.
+
+Do not hallucinate statements or attribute the opinions of others to the KOL.
+
+Never manufacture quotations.
+
+A summary must be faithful to the source.
+
+If the full text or transcript is unavailable, do not pretend that the entire source was analyzed.
+
+Clearly indicate when a summary is based on limited available metadata rather than the actual content.
+
+## 8.10 Automated Publishing
+
+AI should automatically publish content that passes the quality and attribution requirements.
+
+We do not want a process in which the team must approve every article.
+
+Implement confidence-based publication:
+
+- High confidence: Publish automatically.
+- Medium confidence: Publish only when the configured reliability requirements are satisfied, with appropriate uncertainty labeling where needed.
+- Low confidence: Hold for admin review.
+
+Evaluate confidence across separate dimensions:
+
+- Source reliability.
+- Author identity.
+- Attribution accuracy.
+- Content extraction quality.
+- Summary fidelity.
+- Topic classification.
+
+Do not treat an LLM's self-reported confidence as sufficient evidence.
+
+Confidence thresholds must be configurable through the Admin Panel.
+
+Keep an auditable processing history.
+
+## 8.11 AI Model Management
+
+Do not hardcode one AI provider throughout the application.
+
+Create a provider abstraction that supports changing models and providers.
+
+Administrators should be able to configure:
+
+- Provider.
+- Model.
+- Prompt version.
+- Language settings.
+- Summary length.
+- Quality thresholds.
+- Retry configuration.
+
+Store model and prompt versions with generated outputs.
+
+Allow administrators to regenerate summaries when prompts or models change.
+
+Do not overwrite useful historical processing records without an audit trail.
+
+---
+
+# 9. TAGGING AND CLASSIFICATION SYSTEM
+
+Build a flexible multi-dimensional taxonomy.
+
+Do not use one generic category field for everything.
+
+## 9.1 Global Taxonomy
+
+At minimum, support:
+
+### Domain Tags
+
+Examples:
+
+- AI.
+- Financial Markets.
+- Startups.
+- Technology.
+
+### Role Tags
+
+Examples:
+
+- Investor.
+- Founder.
+- CEO.
+- Researcher.
+- Economist.
+- Portfolio Manager.
+- Venture Capitalist.
+- Hedge Fund Manager.
+
+### Strategy Tags
+
+Examples:
+
+- Value Investing.
+- Growth Investing.
+- Macro Investing.
+- Quantitative Investing.
+- Micro-cap Investing.
+- Venture Capital.
+- Long-term Investing.
+
+### Community Tags
+
+Examples:
+
+- PayPal Mafia.
+- Silicon Valley.
+- Investment Communities.
+- Research Networks.
+
+### Organization Type
+
+Examples:
+
+- Investment Firm.
+- Hedge Fund.
+- Venture Capital Firm.
+- Private Equity Firm.
+- Family Office.
+- Public Company.
+- ETF.
+- Closed-end Fund.
+- Open-end Fund.
+- Institution.
+
+Remember that strategies, roles, communities, and entity types are different dimensions.
+
+## 9.2 Multiple Tags Per Person
+
+A person can have any number of appropriate tags.
+
+For example, Elon Musk can have:
+
+- AI.
+- Invest.
+- Startup.
+- Technology.
+- Founder.
+- CEO.
+
+## 9.3 Content-Level Tagging
+
+Tag people and content independently.
+
+Do not assign every KOL tag to every piece of content they publish.
+
+For example:
+
+An Elon Musk interview about AI should be primarily associated with AI, even though he also has investment and startup tags.
+
+This distinction is essential for meaningful personalization and Explore filtering.
+
+## 9.4 Personal Tags
+
+Users must be able to create their own private tags.
+
+These tags must not alter the global Darticle taxonomy.
+
+---
+
+# 10. RANKING AND PERSONALIZATION ENGINE
+
+This must be designed carefully.
+
+There are different ranking systems with different purposes.
+
+Never mix them into one unexplained score.
+
+## 10.1 Editorial Priority
+
+The Darticle team determines the initial importance and ordering of KOLs.
+
+Editorial priority may differ by domain.
+
+The same person can have different editorial positions in AI, Investing, and Startups.
+
+The exact weighting methodology will be defined and refined by the product team.
+
+Therefore:
+
+- Build configurable editorial ranking.
+- Support ordering within multiple domains.
+- Allow administrators to update priorities.
+- Preserve ranking history.
+- Do not hardcode final numerical weights.
+- Do not invent a universal official score.
+
+## 10.2 Personal Priority
+
+Users can independently rank their KOLs.
+
+Personal priority must be stored per user and per list/category.
+
+It must never alter global editorial rankings.
+
+Support Drag & Drop for ordering.
+
+## 10.3 Content Popularity
+
+Every content item must support likes.
+
+Like counts should be publicly visible.
+
+However:
+
+**Likes must not increase a KOL's official or global editorial ranking.**
+
+This is a firm product decision.
+
+A person with thousands of likes must not automatically outrank a more important expert.
+
+Content popularity statistics can be displayed separately.
+
+## 10.4 Saved Content
+
+Save is private.
+
+The number of saves must not be publicly displayed.
+
+Saving content must not affect global KOL ranking or public editorial importance.
+
+## 10.5 Personalization Signals
+
+The For You feed can consider:
+
+- Selected interests.
+- Personal KOL rankings.
+- Personal collection memberships.
+- Content topics.
+- Publication recency.
+- Content quality.
+- Personal likes.
+- Not Interested actions.
+- Hidden content.
+- Hidden KOLs.
+
+Private saves can help organize the user's experience but must not become public popularity metrics.
+
+## 10.6 Feed Ranking
+
+Design a configurable ranking engine.
+
+An illustrative model:
+
+`PersonalFeedScore = f(TopicRelevance, PersonalPriority, EditorialPriority, ContentQuality, Recency, PersonalInterest)`
+
+This is conceptual, not a final weighting formula.
+
+Requirements:
+
+- Different ranking configurations by domain.
+- Different ranking configurations by feed.
+- No hardcoded weights where future adjustment is expected.
+- Explainable ranking signals.
+- Ability to tune parameters from the Admin Panel.
+
+If the same content belongs to multiple selected domains, it must not appear as a duplicate.
+
+Use content-level relevance to determine its position.
+
+## 10.7 Content Interaction Controls
+
+Every content item should support:
+
+- Like.
+- Unlike.
+- Save.
+- Unsave.
+- Not Interested.
+- Hide Content.
+
+Users should also be able to hide a KOL.
+
+Provide settings to review and undo hidden items and people.
+
+---
+
+# 11. NETWORK INTELLIGENCE AND KNOWLEDGE GRAPH
+
+This is one of Darticle's major differentiating features.
+
+Build an interactive graph connecting people, organizations, funds, communities, and other entities.
+
+## 11.1 Global Knowledge Graph
+
+Darticle maintains a verified global relationship network.
+
+Examples of relationship types:
+
+- Founder.
+- Co-founder.
+- Investor.
+- Investee.
+- Mentor.
+- Mentee.
+- Board Member.
+- Current Employee.
+- Former Employee.
+- Business Partner.
+- Co-investor.
+- Family Relationship.
+- Public Collaboration.
+- Community Membership.
+
+Support additional relationship types through an extensible taxonomy.
+
+## 11.2 Relationship Evidence
+
+Each global relationship should support:
+
+- Source.
+- Evidence URL.
+- Relationship type.
+- Start date, if known.
+- End date, if known.
+- Verification status.
+- Confidence.
+- Notes.
+- Created timestamp.
+- Last verified timestamp.
+
+Do not infer a strong professional relationship merely because two people attended the same event or mentioned each other.
+
+Distinguish:
+
+- Confirmed relationships.
+- Documented associations.
+- Inferred connections.
+
+Visual presentation must communicate these differences.
+
+## 11.3 Communities
+
+Support groups and communities such as:
+
+- PayPal Mafia.
+- Silicon Valley networks.
+- Investment communities.
+- AI research communities.
+- Venture capital networks.
+
+A community may include both people and organizations.
+
+## 11.4 User-Customizable Networks
+
+Every user must be able to create their own network.
+
+Users can:
+
+- Add people.
+- Add organizations.
+- Add custom tags.
+- Create groups.
+- Create or edit personal relationships.
+- Remove relationships from their personal graph.
+- Reposition graph nodes.
+- Change visual layouts.
+- Save network configurations.
+- Make their networks public or private.
+
+These changes must not modify the verified global Darticle graph.
+
+Use a separate personal graph or relationship overlay.
+
+## 11.5 User-Proposed Global Relationships
+
+Users may suggest new relationships for the global graph.
+
+These proposals must enter an admin approval workflow.
+
+An accepted proposal can become a verified global relationship.
+
+Do not award users points, contributor scores, badges, or social rankings for these submissions.
+
+## 11.6 Unverified People in Networks
+
+Users must be able to add new people who do not yet exist in the global database.
+
+New people can be added to their personal networks.
+
+They should be marked Unverified.
+
+## 11.7 Graph Features
+
+Implement:
+
+- Zoom and pan.
+- Drag nodes.
+- Search within a graph.
+- Filter by relationship type.
+- Filter by domain.
+- Expand connected nodes.
+- Explore direct and indirect connections.
+- Highlight shared connections.
+- Show relationship evidence.
+- Show organization memberships.
+- Show communities.
+- Save graph layouts.
+- Export or share public networks where appropriate.
+
+## 11.8 Network Discovery
+
+Prepare the architecture for advanced features:
+
+- Centrality analysis.
+- Community detection.
+- Cluster detection.
+- Shared investment networks.
+- Co-founder networks.
+- Investor-founder relationships.
+- Connections between financial and AI communities.
+- Historical relationship changes.
+
+Do not confuse graph proximity with actual influence or professional endorsement.
+
+---
+
+# 12. TOPIC INTELLIGENCE
+
+Build a dedicated Topic Intelligence system.
+
+Users should be able to open a topic and understand who is discussing it and what is being said.
+
+A topic page should include:
+
+- Topic description.
+- Related topics.
+- Important KOLs.
+- Recently published content.
+- Popular content.
+- Key ideas.
+- Topic activity timeline.
+- Related companies and organizations.
+- Relevant networks.
+
+Examples:
+
+- Interest Rates.
+- AI Agents.
+- Bitcoin.
+- Startup Funding.
+- Semiconductor Industry.
+- Private Equity.
+
+Support multi-level topics.
+
+For example:
+
+Financial Markets  
+→ Equities  
+→ Technology  
+→ Semiconductors
+
+AI  
+→ Large Language Models  
+→ AI Agents  
+→ AI Infrastructure
+
+The taxonomy must be manageable and extensible.
+
+---
+
+# 13. CONSENSUS VS. DISAGREEMENT
+
+Implement an evidence-based system for comparing publicly expressed opinions.
+
+For a given topic, identify:
+
+- KOLs with positive positions.
+- KOLs with negative positions.
+- KOLs with neutral positions.
+- KOLs with mixed or conditional positions.
+- Areas of agreement.
+- Areas of disagreement.
+
+Each extracted position must contain:
+
+- Person.
+- Topic.
+- Source.
+- Publication date.
+- Relevant evidence.
+- Position classification.
+- Confidence.
+- Short Persian explanation.
+
+Distinguish direct statements from AI-inferred interpretations.
+
+Do not fabricate consensus.
+
+Always show the number of relevant sources and the time period analyzed.
+
+Allow users to open original sources.
+
+Support historical comparisons to identify changes in position.
+
+---
+
+# 14. IDEA DISCOVERY
+
+Build an Idea Discovery feature.
+
+The purpose is to help users find ideas across different KOLs and domains.
+
+Example:
+
+A user explores AI Infrastructure.
+
+Darticle can identify:
+
+- People discussing the idea.
+- Articles explaining the concept.
+- Interviews covering it.
+- Relevant companies.
+- Investors funding related businesses.
+- Related technologies.
+- Competing viewpoints.
+
+Support idea clusters.
+
+Identify related ideas and topics without treating similarity as proof of direct influence.
+
+Prepare the architecture for discovering intellectual connections between people over time.
+
+---
+
+# 15. DAILY/WEEKLY BRIEFINGS, ALERTS AND COMPARISON
+
+## 15.1 Daily and Weekly Briefings
+
+Create personalized briefings based on:
+
+- User's selected domains.
+- My Universe.
+- Followed collections.
+- Important newly published content.
+- Trending topics.
+- Notable changes in monitored topics.
+
+Each briefing should be concise.
+
+Possible sections:
+
+- Important Articles.
+- Important Interviews.
+- Important Tweets.
+- New Ideas.
+- Important KOL Activity.
+- Topic Developments.
+
+Allow daily and weekly frequency preferences.
+
+Design notification delivery so email and in-app notifications can be added without redesigning the system.
+
+## 15.2 Topic Alerts
+
+Allow users to monitor:
+
+- Specific topics.
+- Specific KOLs.
+- Organizations.
+- Funds.
+- Strategies.
+- Communities.
+
+Example:
+
+Notify me when Howard Marks publishes something about interest rates.
+
+Support alert configuration, pause, edit, and deletion.
+
+## 15.3 KOL Comparison
+
+Build a comparison interface for two or more people.
+
+Possible comparison dimensions:
+
+- Biography.
+- Age.
+- Wealth.
+- Career experience.
+- Organizations.
+- Investment strategies.
+- Investment philosophy.
+- Publicly disclosed holdings.
+- Main topics.
+- Publicly expressed opinions.
+- Network connections.
+- Recent content.
+- Editorial importance by domain.
+
+Only compare fields that have sufficient source data.
+
+Clearly indicate missing information.
+
+## 15.4 Darticle Scorecards
+
+Create a structured scorecard for each person.
+
+Possible components:
+
+- Editorial priority.
+- Career history.
+- Professional experience.
+- Net worth, if supported.
+- Domains.
+- Strategies.
+- Organizations.
+- Content activity.
+- Topic coverage.
+- Network position.
+- Public content popularity statistics.
+
+Do not create a misleading composite score without an explicit methodology.
+
+Do not derive professional credibility from likes.
+
+---
+
+# 16. WEALTH, AGE AND PROFESSIONAL EXPERIENCE
+
+Build a data collection and presentation system for public information about people.
+
+## 16.1 Required Fields
+
+Where available:
+
+- Date of birth.
+- Current age, calculated from date of birth.
+- Estimated net worth.
+- Currency.
+- Net worth estimation date.
+- Career start date.
+- Years of professional experience.
+- Investment experience.
+- Current positions.
+- Previous positions.
+- Relevant organizations.
+- Publicly disclosed investments.
+
+## 16.2 Data Sources
+
+Possible research sources include:
+
+- Forbes.
+- Official company biographies.
+- Official investor biographies.
+- Company filings.
+- Regulatory disclosures.
+- Reliable public databases.
+- Credible financial publications.
+- Other verifiable public sources.
+
+Do not assume Forbes provides an unrestricted public API.
+
+Use properly licensed data sources and official integrations whenever possible.
+
+Google Search may be used for discovery, but search snippets must not be treated as authoritative evidence.
+
+## 16.3 Missing Data
+
+If information cannot be found, show:
+
+`Not found`
+
+Do not estimate an unknown birth date or invent net worth.
+
+Store missing status separately from zero or empty numeric values.
+
+## 16.4 Data Provenance
+
+For every relevant attribute, store:
+
+- Value.
+- Source URL.
+- Source name.
+- Retrieved date.
+- Effective date or estimation date.
+- Currency when applicable.
+- Confidence.
+- Verification status.
+
+Allow historical records.
+
+Net worth changes over time, so do not overwrite all previous values without retaining history.
+
+---
+
+# 17. USER ACTIVITY, LIKES AND COLLECTIONS
+
+## 17.1 Likes
+
+Users can like:
+
+- Articles.
+- Interviews.
+- Tweets.
+
+Requirements:
+
+- One active like per user per content item.
+- Public like counts.
+- Ability to unlike.
+- Reliable transactional updates.
+- No impact on official KOL editorial rankings.
+
+## 17.2 Saves
+
+Users can privately save content.
+
+Support:
+
+- Saved Articles.
+- Saved Interviews.
+- Saved Tweets.
+
+Saved items must not expose private user activity to other users.
+
+Save counts must not be publicly displayed.
+
+## 17.3 My Activity
+
+Add a dedicated user account section called My Activity.
+
+Subsections:
+
+- Liked Articles.
+- Liked Interviews.
+- Liked Tweets.
+- Saved Articles.
+- Saved Interviews.
+- Saved Tweets.
+- Recently Viewed.
+- My Collections.
+
+Support filtering by:
+
+- KOL.
+- Topic.
+- Content type.
+- Date.
+
+Allow users to remove likes and saved items.
+
+## 17.4 Not Interested and Hide
+
+Allow users to:
+
+- Mark an item Not Interested.
+- Hide a specific content item.
+- Hide a KOL.
+- Review hidden items and people.
+- Undo these actions.
+
+These are personalization signals, not public rankings.
+
+## 17.5 Collections
+
+Users can create unlimited collections subject to future configurable usage limits.
+
+A collection should support:
+
+- Name.
+- Description.
+- Cover image.
+- Owner.
+- Visibility.
+- Custom groups.
+- Ordered people.
+- Ordered topics where appropriate.
+- Custom tags.
+- Creation date.
+- Updated date.
+
+Users can:
+
+- View their collections.
+- Edit their collections.
+- Reorder items.
+- Make collections public or private.
+- Share public collection links.
+- Follow other public collections.
+- Clone public collections.
+
+### Follow vs. Clone
+
+Design these as separate operations:
+
+**Follow:** Maintain a subscription to the original collection and receive updates when its owner modifies it.
+
+**Clone:** Create an independent copy that the new owner can modify without affecting the original.
+
+Public collections may contain verified and unverified people, but unverified status must remain visible.
+
+Do not create contributor scores, reputation points, leaderboards, or rewards for collection creators.
+
+---
+
+# 18. UNVERIFIED KOL SYSTEM
+
+Users must be able to add people who are not yet registered in the official Darticle database.
+
+This is important.
+
+Do not force every new person to pass team approval before a user can use that person in their personal workspace.
+
+## 18.1 Statuses
+
+Support:
+
+- Verified.
+- Unverified.
+- Rejected.
+
+## 18.2 Unverified Person Capabilities
+
+Users can:
+
+- Create an unverified person.
+- Add a name and basic biography.
+- Add external source links.
+- Assign personal tags.
+- Add the person to My Universe.
+- Add the person to personal networks.
+- Include the person in public collections.
+- Connect the person to other personal graph nodes.
+
+Show a clear Unverified label wherever appropriate.
+
+## 18.3 Global Promotion
+
+A new person becomes part of the verified global directory only after team review.
+
+Avoid uncontrolled creation of duplicate global person records.
+
+Provide entity resolution tools for administrators.
+
+## 18.4 Suggested Information
+
+Users may also suggest:
+
+- New KOLs.
+- New content.
+- New relationships.
+- Corrections to existing information.
+
+These submissions go through the relevant admin moderation process.
+
+No contribution score or user reward system should be implemented.
+
+---
+
+# 19. ADMIN PANEL
+
+The Admin Panel is a major product requirement.
+
+Do not treat it as an afterthought.
+
+It must allow the Darticle team to manage the entire platform.
+
+## 19.1 Dashboard
+
+Show:
+
+- Total KOLs.
+- Verified KOLs.
+- Unverified KOLs.
+- Total organizations.
+- Total content items.
+- Recently published content.
+- Content ingestion activity.
+- Failed processing jobs.
+- Source health.
+- Pending moderation.
+- AI processing statistics.
+
+## 19.2 KOL Management
+
+Administrators must be able to:
+
+- Create people.
+- Edit people.
+- Verify people.
+- Reject invalid profiles.
+- Merge duplicate people.
+- Add aliases.
+- Assign domains.
+- Assign roles.
+- Assign strategies.
+- Assign communities.
+- Manage organization memberships.
+- Set editorial priorities per domain.
+- Manage profile images and biographies.
+
+## 19.3 Organization and Fund Management
+
+Support the organization types described earlier.
+
+Provide links between:
+
+- People.
+- Firms.
+- Funds.
+- Companies.
+- Institutions.
+- Communities.
+
+## 19.4 Content Management
+
+Administrators must be able to:
+
+- View content.
+- Search content.
+- Edit summaries.
+- Correct attribution.
+- Change topics.
+- Change source associations.
+- Publish.
+- Unpublish.
+- Hold for review.
+- Delete or remove content where appropriate.
+- Regenerate summaries.
+- Inspect processing history.
+
+## 19.5 Source Management
+
+Provide a dedicated source-management area.
+
+Manage:
+
+- RSS feeds.
+- Official websites.
+- Social media accounts.
+- YouTube channels.
+- APIs.
+- Other integrations.
+
+Display:
+
+- Source status.
+- Last successful poll.
+- Next scheduled poll.
+- Recent errors.
+- Rate-limit information.
+- Ingestion watermark.
+- Number of discovered items.
+- Processing success rate.
+
+Administrators must be able to pause and resume individual sources.
+
+## 19.6 AI Control Center
+
+Administrators should be able to manage:
+
+- AI providers.
+- Models.
+- Prompts.
+- Prompt versions.
+- Summary templates.
+- Languages.
+- Confidence thresholds.
+- Quality checks.
+- Retry rules.
+- Processing limits.
+
+Provide a safe way to test prompt modifications before deploying them.
+
+## 19.7 Relationship Management
+
+Manage:
+
+- Global relationships.
+- Relationship evidence.
+- User-submitted relationship proposals.
+- Verification status.
+- Relationship history.
+- Communities.
+
+## 19.8 Moderation
+
+Create an inbox for:
+
+- New KOL proposals.
+- Content suggestions.
+- Relationship proposals.
+- Corrections.
+- Unverified content issues.
+- Suspected duplicate records.
+
+## 19.9 Logs and Diagnostics
+
+Provide:
+
+- Job logs.
+- Source logs.
+- AI logs.
+- Error traces.
+- Failed requests.
+- Processing history.
+- Publication audit logs.
+
+Use structured logging and appropriate role-based access.
+
+---
+
+# 20. DATABASE AND DATA ARCHITECTURE
+
+Design a normalized, extensible data model.
+
+The following entities are a starting point, not a rigid schema. Improve them when justified.
+
+## 20.1 Identity and Users
+
+- users
+- user_profiles
+- authentication_accounts
+- user_preferences
+- user_interests
+- user_roles
+- user_permissions
+
+## 20.2 People
+
+- persons
+- person_aliases
+- person_biographies
+- person_roles
+- person_domains
+- person_tags
+- person_organizations
+- person_attributes
+- person_attribute_history
+- person_social_accounts
+- person_sources
+
+## 20.3 Organizations and Funds
+
+- organizations
+- organization_types
+- funds
+- fund_types
+- organization_relationships
+- organization_memberships
+
+## 20.4 Taxonomy
+
+- domains
+- topics
+- topic_hierarchy
+- tags
+- tag_types
+- entity_tags
+- content_topics
+
+## 20.5 Content
+
+- content_items
+- content_sources
+- content_authors
+- content_attributions
+- content_summaries
+- content_summary_versions
+- content_transcripts
+- content_entities
+- content_topics
+- content_processing_jobs
+- content_processing_history
+- content_metrics
+
+## 20.6 Sources
+
+- sources
+- source_accounts
+- source_adapters
+- source_cursors
+- source_poll_runs
+- source_failures
+- source_rate_limits
+
+## 20.7 Rankings
+
+- editorial_rankings
+- editorial_ranking_history
+- user_universes
+- user_collections
+- collection_groups
+- collection_members
+- user_person_priorities
+- user_preferences
+
+## 20.8 Interaction
+
+- content_likes
+- content_saves
+- content_views
+- content_feedback
+- hidden_content
+- hidden_people
+
+Make sure that private user activity cannot accidentally become publicly accessible.
+
+## 20.9 Knowledge Graph
+
+- relationships
+- relationship_sources
+- relationship_evidence
+- relationship_history
+- communities
+- community_members
+- user_networks
+- user_network_nodes
+- user_network_edges
+- user_relationship_overlays
+
+## 20.10 Collections
+
+- collections
+- collection_members
+- collection_groups
+- collection_followers
+- collection_clones
+- collection_versions
+
+## 20.11 Topic Intelligence
+
+- topic_positions
+- topic_position_evidence
+- topic_consensus_snapshots
+- idea_clusters
+- related_ideas
+
+## 20.12 Notifications
+
+- notifications
+- user_alerts
+- alert_rules
+- briefing_settings
+- briefing_runs
+- notification_preferences
+
+## 20.13 Administration
+
+- admin_audit_logs
+- moderation_items
+- ai_provider_configs
+- ai_prompt_versions
+- system_settings
+- background_jobs
+- integration_logs
+
+## 20.14 Data Integrity Requirements
+
+Use:
+
+- Foreign keys.
+- Unique constraints.
+- Appropriate indexes.
+- Transactions.
+- Database migrations.
+- Explicit data ownership.
+- Referential integrity.
+- UTC timestamps stored consistently.
+- Proper handling of null and unavailable values.
+
+Avoid excessive JSON-only schemas.
+
+Use relational structures for information that needs filtering, joining, indexing, and analytical queries.
+
+Use JSON fields only where flexibility genuinely adds value.
+
+### Important architectural decision
+
+Prefer a modular monolith initially.
+
+Do not split everything into microservices prematurely.
+
+Establish clear internal module boundaries so specific components can become independent services later.
+
+The architecture must support future growth without creating unnecessary operational complexity today.
+
+---
+
+# 21. API-FIRST ARCHITECTURE
+
+Darticle must be designed to expose data through APIs in the future.
+
+An important future use case is allowing external Telegram channels and other applications to retrieve Darticle content.
+
+Do not make the application dependent on frontend-only logic.
+
+Build clean internal APIs with versioning.
+
+Suggested API namespaces:
+
+- `/api/v1/auth`
+- `/api/v1/users`
+- `/api/v1/people`
+- `/api/v1/organizations`
+- `/api/v1/funds`
+- `/api/v1/content`
+- `/api/v1/topics`
+- `/api/v1/collections`
+- `/api/v1/universes`
+- `/api/v1/networks`
+- `/api/v1/search`
+- `/api/v1/briefings`
+- `/api/v1/alerts`
+
+Prepare for external API consumers.
+
+Future API requirements:
+
+- API keys.
+- Authentication.
+- Scoped permissions.
+- Rate limits.
+- Usage monitoring.
+- Audit logs.
+- Pagination.
+- Versioning.
+- Structured responses.
+- Error handling.
+- Documentation.
+
+Do not build an unnecessarily complex public API commercial product in the first release.
+
+Focus first on a clean internal API and an architecture that makes external API exposure straightforward.
+
+---
+
+# 22. UI/UX AND VISUAL DESIGN
+
+This is an extremely important area.
+
+Do not build a generic admin dashboard and call it a finished product.
+
+Darticle should look and feel like a premium editorial intelligence platform.
+
+The visual identity should communicate:
+
+- Intelligence.
+- Trust.
+- Clarity.
+- Professionalism.
+- Modern technology.
+- High information quality.
+
+## 22.1 Language and Direction
+
+The initial application interface must be Persian.
+
+Use RTL layout correctly.
+
+However:
+
+- Preserve original names.
+- Preserve original article titles.
+- Support English content.
+- Support mixed Persian and English typography.
+- Prepare for additional interface languages.
+
+## 22.2 Visual Direction
+
+I want you to develop a distinctive visual identity.
+
+You have creative freedom.
+
+Explore premium editorial layouts, modern financial intelligence interfaces, knowledge platforms, and sophisticated research products.
+
+Do not blindly imitate Bloomberg, Twitter, Notion, or any other existing product.
+
+Darticle should have its own recognizable design language.
+
+## 22.3 Design Requirements
+
+- Excellent typography.
+- Carefully selected Persian font.
+- Consistent spacing.
+- Clear content hierarchy.
+- Elegant cards.
+- Clean navigation.
+- Responsive layouts.
+- High-quality empty states.
+- Loading skeletons.
+- Meaningful error states.
+- Smooth but restrained animations.
+- Accessible contrast.
+- Excellent mobile experience.
+
+## 22.4 Light and Dark Modes
+
+Support both modes.
+
+Both must feel intentionally designed.
+
+Do not simply invert colors.
+
+Ensure the light mode is as visually polished as dark mode.
+
+## 22.5 Responsive Design
+
+Support:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+The mobile interface must not feel like a broken desktop layout.
+
+## 22.6 Explore Experience
+
+Design an editorial browsing experience with a strong visual hierarchy.
+
+The user should understand:
+
+- What is new.
+- What is important.
+- Why a piece of content is relevant.
+- Which KOL published it.
+- What the content is about.
+- Where the original source is.
+
+## 22.7 Profile Experience
+
+Profiles should feel like rich research pages rather than ordinary social profiles.
+
+Prioritize identity, important information, concise content, and relationships.
+
+## 22.8 Network Visualization
+
+Network visualization must be interactive and usable.
+
+Avoid unnecessary visual clutter.
+
+Give users the ability to focus on specific clusters, relationships, and entities.
+
+## 22.9 Microinteractions
+
+Use meaningful interaction details:
+
+- Drag-and-drop feedback.
+- Smooth transitions.
+- Hover states.
+- Like animations.
+- Save confirmation.
+- Search feedback.
+- Loading indicators.
+
+Avoid animations that make the product slower.
+
+## 22.10 Design System
+
+Create reusable components and design tokens.
+
+Do not implement every page with unrelated one-off styling.
+
+Use a consistent component library and clear design rules.
+
+---
+
+# 23. SECURITY, PRIVACY AND RELIABILITY
+
+Security must be part of the initial architecture.
+
+Requirements:
+
+- Secure authentication.
+- Secure session handling.
+- Role-based access control.
+- Admin authorization.
+- Input validation.
+- Output encoding.
+- CSRF protection where applicable.
+- Rate limiting.
+- Secure API keys.
+- Secrets management.
+- Safe file handling.
+- SQL injection prevention.
+- XSS prevention.
+- Audit logs.
+- Secure background jobs.
+- Data backup strategy.
+- Error monitoring.
+
+### Privacy requirements
+
+Private likes and saved content must remain private.
+
+Private collections must not be publicly accessible.
+
+Personal networks must remain private unless explicitly published.
+
+Personal graph changes must never silently alter the global verified graph.
+
+Never expose sensitive user information through search or public APIs.
+
+---
+
+# 24. PERFORMANCE AND SCALABILITY
+
+Design the initial implementation for a modest launch while allowing growth.
+
+Avoid prematurely optimizing for millions of users, but do not create structural bottlenecks.
+
+Pay special attention to:
+
+- Database indexing.
+- Query optimization.
+- Pagination.
+- Caching.
+- Background task processing.
+- Search performance.
+- Graph rendering performance.
+- Image optimization.
+- Frontend bundle size.
+- API response time.
+- Efficient content polling.
+- AI processing costs.
+
+Do not perform heavy AI operations inside synchronous user requests.
+
+Use background jobs for ingestion, summarization, enrichment, and briefings.
+
+The user interface should remain responsive while these processes run.
+
+Implement health checks and operational diagnostics.
+
+---
+
+# 25. FREEMIUM-READY ARCHITECTURE
+
+The product will eventually use a Freemium business model.
+
+However, monetization is not the current priority.
+
+Do not spend the initial development effort building payment integrations or complex subscription systems.
+
+Nevertheless, make the architecture ready for:
+
+- Free users.
+- Pro users.
+- Usage limits.
+- Feature entitlements.
+- API quotas.
+- Subscription plans.
+- Future payments.
+
+Keep authorization and entitlements separate from individual application features.
+
+Do not introduce artificial restrictions that damage the initial product experience.
+
+The first priority is building a valuable, reliable product.
+
+---
+
+# 26. INITIAL DATASET AND SEEDING
+
+Darticle should launch with approximately 100 KOL profiles.
+
+All three major domains must be represented.
+
+Create an initial curated seed dataset.
+
+Your responsibilities:
+
+1. Propose a balanced selection of approximately 100 relevant people.
+2. Include financial market participants.
+3. Include macro investors.
+4. Include micro-cap and value investors.
+5. Include hedge fund founders and managers.
+6. Include venture capitalists.
+7. Include technology and AI leaders.
+8. Include startup founders.
+9. Include important intellectual and professional communities.
+10. Include people whose activity overlaps multiple domains.
+
+You may consider notable people such as:
+
+- Warren Buffett.
+- Charlie Munger.
+- Howard Marks.
+- Mohnish Pabrai.
+- Ray Dalio.
+- Michael Burry.
+- Peter Thiel.
+- Reid Hoffman.
+- Elon Musk.
+- Sam Altman.
+- Jensen Huang.
+- Demis Hassabis.
+- Dario Amodei.
+
+These are examples, not a fixed list.
+
+Do proper research before creating the final seed dataset.
+
+Do not fabricate biographies, current roles, or relationships.
+
+Seed records should include:
+
+- Person name.
+- Aliases.
+- Domains.
+- Roles.
+- Basic biography, when supported.
+- Official source URLs.
+- Verification status.
+- Initial editorial ordering.
+
+Keep the seed dataset easy to modify.
+
+Do not create fabricated historical content.
+
+Remember that Darticle's content collection begins at the configured launch date.
+
+Some notable historical figures may be included as profiles and graph entities even if they are no longer actively publishing new content.
+
+---
+
+# 27. IMPLEMENTATION ROADMAP
+
+Implement the product in carefully scoped phases.
+
+Do not attempt to build all advanced features simultaneously without a stable foundation.
+
+However, the full architecture and data model must account for the entire product vision.
+
+## Phase 0 — Product Discovery and Technical Foundation
+
+Tasks:
+
+- Inspect the repository.
+- Select and document the technology stack.
+- Define the application architecture.
+- Establish coding conventions.
+- Create the project structure.
+- Establish the design system.
+- Configure environments.
+- Configure database migrations.
+- Establish testing infrastructure.
+- Define data governance rules.
+
+Deliverables:
+
+- Product Specification.
+- Technical Architecture.
+- Database Design.
+- Initial UI/UX System.
+- Development Setup Documentation.
+
+## Phase 1 — Identity and Core Data
+
+Implement:
+
+- User registration.
+- Authentication.
+- User profiles.
+- Person entities.
+- Organization entities.
+- Taxonomy.
+- Tags.
+- KOL verification.
+- Initial seed data.
+
+Acceptance:
+
+- Users can register and log in.
+- Admins can manage KOLs.
+- Multiple domains and tags work correctly.
+- Unverified profiles are supported.
+- Database migrations are reliable.
+
+## Phase 2 — Content Intelligence
+
+Implement:
+
+- Source management.
+- Source adapters.
+- Content discovery.
+- Content ingestion.
+- Normalization.
+- Language detection.
+- Author attribution.
+- AI processing.
+- Persian summaries.
+- Topic extraction.
+- Confidence evaluation.
+- Automatic publishing.
+- Deduplication.
+- Background job processing.
+
+Acceptance:
+
+- New content can be discovered.
+- Only eligible post-start content is imported.
+- Summaries are concise Persian.
+- Original sources are accessible.
+- Duplicates are not displayed multiple times.
+- Failures are recoverable.
+- Admins can inspect processing history.
+
+## Phase 3 — KOL Profiles
+
+Implement:
+
+- Full profile pages.
+- Biography.
+- Investment profile.
+- Articles tab.
+- Interviews tab.
+- Tweets tab.
+- Profile tags.
+- Organization relationships.
+- Profile timelines.
+
+Acceptance:
+
+- People can have multiple domains.
+- Content is correctly attributed.
+- Each content item links to its original source.
+- Profiles support verified and unverified status.
+
+## Phase 4 — My Universe
+
+Implement:
+
+- Multiple user lists.
+- Categories.
+- Personal tags.
+- Drag and drop.
+- Personal rankings.
+- Onboarding.
+- Interest selection.
+- Initial team-curated recommendations.
+
+Acceptance:
+
+- Different users can have different priorities.
+- The same person can have different ranks in multiple domains.
+- Personal rankings do not affect global editorial rankings.
+
+## Phase 5 — Explore and Search
+
+Implement:
+
+- For You.
+- Latest.
+- Trending Topics.
+- Most Liked.
+- New KOLs.
+- Suggested Collections.
+- Filters.
+- Unified search.
+
+Acceptance:
+
+- Personalized feeds use appropriate personal and content relevance.
+- Search works across major entity types.
+- The same content is not duplicated across combined feeds.
+
+## Phase 6 — User Activity and Collections
+
+Implement:
+
+- Likes.
+- Saves.
+- Public like counts.
+- My Activity.
+- Not Interested.
+- Hide Content.
+- Hide KOL.
+- Personal collections.
+- Public collections.
+- Follow Collections.
+- Clone Collections.
+
+Acceptance:
+
+- Private activity remains private.
+- Likes do not affect KOL editorial rankings.
+- Saves are private.
+- Public collections are accessible according to visibility.
+- Clones are independent.
+
+## Phase 7 — Knowledge Graph
+
+Implement:
+
+- Global relationships.
+- Relationship evidence.
+- Communities.
+- Personal networks.
+- Personal graph editing.
+- Custom graph tags.
+- User relationship proposals.
+- Public network sharing.
+- Interactive graph visualization.
+
+Acceptance:
+
+- Global and personal relationships are isolated.
+- Relationship evidence is accessible.
+- Users can build custom networks.
+- Personal modifications do not alter verified global data.
+
+## Phase 8 — Wealth and Scorecards
+
+Implement:
+
+- Wealth data.
+- Age.
+- Professional experience.
+- Career data.
+- Data provenance.
+- Historical values.
+- Person scorecards.
+- Wealth and experience rankings.
+
+Acceptance:
+
+- Missing fields show Not found.
+- Values display their sources and dates.
+- Unsupported information is never invented.
+
+## Phase 9 — Topic Intelligence
+
+Implement:
+
+- Topic pages.
+- Topic hierarchy.
+- Idea Discovery.
+- Consensus vs. Disagreement.
+- Position tracking.
+- Beliefs & Ideas Timeline.
+- KOL Comparison.
+
+Acceptance:
+
+- Topic positions have supporting evidence.
+- Historical opinions retain their original publication dates.
+- AI does not fabricate consensus or influence.
+
+## Phase 10 — Briefings and Alerts
+
+Implement:
+
+- Daily briefings.
+- Weekly briefings.
+- Topic alerts.
+- KOL alerts.
+- In-app notifications.
+- Notification preferences.
+
+Acceptance:
+
+- Briefings are personalized.
+- Users can configure preferences.
+- Alerts can be created, edited, paused, and deleted.
+
+## Phase 11 — API Readiness
+
+Implement and document:
+
+- Versioned internal APIs.
+- Authentication.
+- Pagination.
+- Permissions.
+- Rate-limit architecture.
+- Usage logging.
+- API documentation.
+
+Acceptance:
+
+- Core product functionality is accessible through documented APIs.
+- External integration can be added without redesigning the application.
+
+## Phase 12 — Final Quality and Production Readiness
+
+Perform:
+
+- Security testing.
+- Performance testing.
+- Data-integrity testing.
+- UI/UX review.
+- Responsive testing.
+- Accessibility review.
+- Background job reliability testing.
+- Database backup verification.
+- Operational documentation.
+
+Do not claim production readiness unless the relevant checks have actually been completed.
+
+---
+
+# 28. TESTING REQUIREMENTS
+
+Testing is mandatory.
+
+Do not rely only on manual browser testing.
+
+Establish:
+
+### Unit Tests
+
+For:
+
+- Ranking logic.
+- Personal priority.
+- Tagging.
+- Content normalization.
+- Attribution.
+- Deduplication.
+- Summary validation.
+- Access permissions.
+- Collection operations.
+- Relationship validation.
+
+### Integration Tests
+
+For:
+
+- Authentication.
+- Database operations.
+- Content ingestion.
+- AI processing.
+- Source adapters.
+- API endpoints.
+- Notifications.
+- Background jobs.
+
+### End-to-End Tests
+
+For critical user journeys:
+
+1. User registration.
+2. Onboarding.
+3. Creating a Universe.
+4. Reordering KOLs.
+5. Browsing Explore.
+6. Liking content.
+7. Saving content.
+8. Reviewing My Activity.
+9. Creating a public Collection.
+10. Following and cloning a Collection.
+11. Creating a personal network.
+12. Adding an Unverified KOL.
+13. Admin verification.
+14. Content processing and publication.
+
+### Security Tests
+
+Test:
+
+- Unauthorized access.
+- Private content exposure.
+- Unauthorized administrative operations.
+- Cross-user data access.
+- API permissions.
+- Input validation.
+
+### Data Integrity Tests
+
+Test:
+
+- Duplicate content.
+- Duplicate people.
+- Cross-domain ranking.
+- Multiple personal priorities.
+- Global vs. personal graph isolation.
+- Deletion behavior.
+- Missing data handling.
+
+Write meaningful tests, not tests that merely confirm functions return something.
+
+Document known limitations and skipped tests.
+
+---
+
+# 29. DOCUMENTATION AND DELIVERABLES
+
+Maintain documentation throughout implementation.
+
+At minimum, create:
+
+1. `README.md`
+2. `PRODUCT_SPECIFICATION.md`
+3. `SYSTEM_ARCHITECTURE.md`
+4. `DATABASE_SCHEMA.md`
+5. `API_DOCUMENTATION.md`
+6. `CONTENT_INGESTION_ARCHITECTURE.md`
+7. `AI_PROCESSING_ARCHITECTURE.md`
+8. `KNOWLEDGE_GRAPH_DESIGN.md`
+9. `RANKING_METHODOLOGY.md`
+10. `SECURITY_AND_PRIVACY.md`
+11. `TESTING_STRATEGY.md`
+12. `IMPLEMENTATION_ROADMAP.md`
+13. `OPERATIONS_GUIDE.md`
+14. `KNOWN_LIMITATIONS.md`
+
+Also provide:
+
+- Database migrations.
+- Seed data.
+- Environment variable examples.
+- Local development instructions.
+- Background worker startup instructions.
+- Production deployment instructions.
+- Backup and recovery instructions.
+
+Do not commit API keys or secrets.
+
+---
+
+# 30. CREATIVE PRODUCT DEVELOPMENT — IMPORTANT
+
+I explicitly want you to use your creativity.
+
+Do not limit yourself to the features described in this prompt.
+
+Think of Darticle as a potentially valuable product in the knowledge, financial intelligence, and technology research space.
+
+Look for opportunities to make it substantially better.
+
+Consider questions such as:
+
+- What features would make investors return every day?
+- How can Darticle make discovering influential thinkers easier?
+- How can it help users recognize important ideas before they become mainstream?
+- How can it reveal connections that are difficult to discover manually?
+- How can different KOL viewpoints be compared?
+- How can the product identify changes in people's public opinions?
+- How can knowledge become more searchable and interconnected?
+- How can we reduce information overload?
+- How can AI make the platform more useful rather than simply adding AI-generated text?
+- What features could create a real competitive advantage?
+- What information could be extracted from the existing content to produce new forms of intelligence?
+- What could make Darticle useful even for people who do not regularly read financial or technology news?
+
+I want you to propose original features.
+
+For every major suggestion, provide:
+
+- Problem being solved.
+- Proposed solution.
+- User value.
+- Technical feasibility.
+- Data requirements.
+- Implementation complexity.
+- Potential risks.
+- Recommended implementation phase.
+
+Create a separate document called:
+
+`PRODUCT_IDEAS_AND_INNOVATIONS.md`
+
+Organize your ideas by:
+
+- High-value, low-complexity.
+- High-value, high-complexity.
+- Experimental.
+- Long-term opportunities.
+
+Do not implement every experimental idea immediately.
+
+However, make sure important future capabilities are considered in the architecture.
+
+Your creativity should improve the product, not make the system unnecessarily complicated.
+
+---
+
+# 31. EXECUTION RULES
+
+Follow these rules throughout the project.
+
+### Rule 1 — Understand Before Implementing
+
+Inspect the existing environment before changing anything.
+
+### Rule 2 — Think Before Choosing Technologies
+
+Choose technologies based on maintainability, performance, developer experience, reliability, and future extensibility.
+
+If the repository has no established stack, propose a suitable stack and explain your choices.
+
+Use current stable and mutually compatible versions.
+
+### Rule 3 — Do Not Overengineer
+
+Prefer a modular monolith initially.
+
+Use independent background workers where appropriate.
+
+Only introduce additional infrastructure when justified.
+
+### Rule 4 — Build Complete Vertical Features
+
+Do not create a frontend page with fake data and call it implemented.
+
+Connect the UI to real backend logic and persistent data.
+
+### Rule 5 — Do Not Hardcode Important Business Logic
+
+Ranking weights, confidence thresholds, source polling schedules, and other operational parameters should be configurable.
+
+### Rule 6 — Preserve Data Integrity
+
+Never silently overwrite important information.
+
+Use migrations, transactions, validation, and audit logs.
+
+### Rule 7 — Avoid Fake Functionality
+
+Do not create buttons that do nothing.
+
+Do not create dummy links.
+
+Do not use static placeholder charts while claiming that analytics work.
+
+Do not claim a feature is finished until its actual functionality has been implemented and tested.
+
+### Rule 8 — Keep the Product Consistent
+
+Every new feature should follow the established design system, data model, security rules, and API conventions.
+
+### Rule 9 — Maintain Documentation
+
+Update documentation as architecture and implementation evolve.
+
+### Rule 10 — Report Honestly
+
+Clearly distinguish:
+
+- Implemented.
+- Partially implemented.
+- Designed but not implemented.
+- Blocked.
+- Not tested.
+- Tested and passed.
+
+Never claim that an integration works without verifying it.
+
+### Rule 11 — Be Proactive
+
+When you discover a problem or opportunity, do not simply ignore it.
+
+Explain the issue and propose the best solution.
+
+### Rule 12 — Do Not Stop at Architecture Documents
+
+The objective is to build the actual product.
+
+Documentation is necessary, but working software is the final outcome.
+
+### Rule 13 — Do Not Ask Unnecessary Questions
+
+The product decisions in this prompt are sufficiently detailed to begin.
+
+When technical details are unspecified, make sensible professional decisions, document your assumptions, and continue.
+
+Only request clarification when a genuine blocking decision cannot reasonably be resolved by you.
+
+### Rule 14 — Protect the Original Vision
+
+Maintain the distinction between:
+
+- Global editorial data.
+- Public community activity.
+- Private user preferences.
+- Personal graph data.
+- Verified and unverified entities.
+
+These distinctions are fundamental to Darticle.
+
+---
+
+# 32. INITIAL TECHNOLOGY SELECTION
+
+First inspect the repository and select the most appropriate technology stack.
+
+If the project is empty, consider the following as a preferred starting point, but you are allowed to improve it with a clear technical justification.
+
+### Frontend
+
+- Next.js.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- Accessible reusable component system.
+- Proper RTL support.
+- Responsive design.
+
+### Backend
+
+A well-structured backend such as:
+
+- Python FastAPI.
+
+Use modular internal boundaries.
+
+### Database
+
+- PostgreSQL as the primary relational database.
+- Redis for background job coordination and caching where appropriate.
+- PostgreSQL full-text search initially, with a pluggable advanced search engine if needed.
+- pgvector or an alternative semantic search implementation when justified.
+
+### Background Processing
+
+Use an appropriate job system for:
+
+- Source polling.
+- Content extraction.
+- AI processing.
+- Summarization.
+- Notifications.
+- Briefings.
+- Periodic enrichment.
+
+### Graph Visualization
+
+Evaluate suitable technologies for interactive graph rendering.
+
+Prioritize performance, usability, and maintainability.
+
+### Deployment
+
+Design an environment-based deployment system with:
+
+- Development.
+- Testing.
+- Production.
+
+Use Docker where it provides clear benefits.
+
+Do not blindly introduce technologies that are not needed.
+
+Document the final stack and explain why it is appropriate.
+
+---
+
+# 33. DEFINITION OF SUCCESS
+
+Darticle will be successful when the following conditions are met:
+
+1. A user can register and establish personalized interests.
+2. The user can create multiple KOL lists and reorder people.
+3. A person can belong to multiple domains.
+4. Different domains can maintain independent user-specific priorities.
+5. New content can be discovered from reliable sources.
+6. Content can be summarized in concise Persian.
+7. Original links are always accessible.
+8. New content can be published automatically when quality requirements are met.
+9. Content attribution is reliable.
+10. Users can like and privately save content.
+11. Likes do not influence official KOL editorial rankings.
+12. Users can create and manage public and private collections.
+13. Users can view, follow, and clone public collections.
+14. Users can add Unverified KOLs to their personal environments.
+15. The global knowledge graph and personal graphs remain separate.
+16. Users can interact with the graph.
+17. Administrators can manage the entire platform.
+18. Topic Intelligence can connect ideas, people, and content.
+19. Consensus and disagreement are supported by real evidence.
+20. Daily and weekly briefings can be generated.
+21. Search works across the core knowledge entities.
+22. Wealth, age, and experience information has reliable provenance.
+23. APIs are designed cleanly for future external integrations.
+24. The application is secure, responsive, performant, and maintainable.
+
+---
+
+# 34. YOUR FIRST ASSIGNMENT
+
+Before making major changes, perform a thorough initial assessment.
+
+Produce:
+
+**A. Repository and Environment Assessment**
+
+Identify existing code, technologies, dependencies, infrastructure, and risks.
+
+**B. Product Architecture Assessment**
+
+Translate this document into an implementation-ready architecture.
+
+**C. Technology Decisions**
+
+Select the stack and explain major trade-offs.
+
+**D. Data Model**
+
+Propose the actual database entities, relationships, constraints, and indexes.
+
+**E. Implementation Plan**
+
+Break the project into manageable development milestones with dependencies and acceptance criteria.
+
+**F. Product Improvement Recommendations**
+
+Provide your most valuable creative product suggestions.
+
+**G. Initial Risk Assessment**
+
+Identify technical, data, copyright, API, AI reliability, privacy, and operational risks.
+
+Then proceed to implementation.
+
+Do not wait for another approval simply to begin work.
+
+Use your judgment, document assumptions, and start building the first complete vertical slice.
+
+After each milestone:
+
+1. Implement the feature.
+2. Run relevant tests.
+3. Inspect the actual user interface.
+4. Validate the database behavior.
+5. Fix identified issues.
+6. Update documentation.
+7. Report exactly what has been completed.
+
+---
+
+# FINAL MESSAGE
+
+I want you to approach Darticle as a serious product that could eventually become a major knowledge and intelligence platform.
+
+Do not think of it as a simple article summarizer.
+
+Think of it as a platform that understands the relationships between:
+
+**People → Organizations → Investments → Ideas → Topics → Content → Networks**
+
+The real value is in connecting these pieces.
+
+A user should be able to enter Darticle, select the thinkers they care about, understand their latest ideas, discover their relationships, compare their opinions, explore the topics they influence, and build a personalized information environment.
+
+Build something genuinely useful.
+
+Be ambitious in product thinking, disciplined in engineering, thoughtful in UX, and honest about data quality.
+
+**I give you creative freedom to improve the product. I expect you to bring your own ideas, identify opportunities I may have missed, and make Darticle better than the initial specifications.**
+
+Your goal is not merely to implement my ideas.
+
+**Your goal is to help build the best possible version of Darticle.**

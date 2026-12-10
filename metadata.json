@@ -1,0 +1,8 @@
+{
+  "name": "Darticle — پلتفرم هوش دانش و متفکران",
+  "description": "پلتفرم هوش مصنوعی برای گردآوری، خلاصه‌سازی فارسی، تحلیل موضوعی و شبکه دانش متفکران برتر حوزه‌های بازارهای مالی، هوش مصنوعی و استارتاپ‌ها.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
