@@ -145,7 +145,8 @@ export function applyMigrations(db: DatabaseSync): void {
       status TEXT NOT NULL DEFAULT 'unknown',
       source_name TEXT,
       source_url TEXT,
-      notes_fa TEXT
+      notes_fa TEXT,
+      verification_status TEXT NOT NULL DEFAULT 'verified'
     );
 
     CREATE TABLE IF NOT EXISTS topics (
@@ -407,6 +408,18 @@ export function applyMigrations(db: DatabaseSync): void {
       details_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS research_checkpoints (
+      id TEXT PRIMARY KEY,
+      entity_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      last_researched_at TEXT NOT NULL,
+      source_cursor TEXT,
+      status TEXT NOT NULL DEFAULT 'completed',
+      records_added INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      UNIQUE (entity_id, category)
+    );
   `);
 
   // Additive non-destructive column migrations for existing SQLite databases
@@ -436,6 +449,7 @@ export function applyMigrations(db: DatabaseSync): void {
   ensureColumn(db, 'user_networks', 'description_fa', "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, 'user_networks', 'is_public', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn(db, 'user_networks', 'created_at', "TEXT NOT NULL DEFAULT '2026-12-10T07:00:00Z'");
+  ensureColumn(db, 'investments', 'verification_status', "TEXT NOT NULL DEFAULT 'verified'");
 
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower ON users(username_lower) WHERE username_lower IS NOT NULL;
@@ -444,6 +458,7 @@ export function applyMigrations(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_career_entity ON career_events(entity_id);
     CREATE INDEX IF NOT EXISTS idx_inv_investor ON investments(investor_entity_id, investment_date);
     CREATE INDEX IF NOT EXISTS idx_user_nets ON user_networks(user_id);
+    CREATE INDEX IF NOT EXISTS idx_research_chk_entity ON research_checkpoints(entity_id, category);
   `);
 }
 

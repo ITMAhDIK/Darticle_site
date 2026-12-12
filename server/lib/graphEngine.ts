@@ -707,7 +707,8 @@ export function resolveIntelligentLabels(
 
   scored.sort((a, b) => b.priority - a.priority || b.node.degree - a.node.degree);
 
-  const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = items.map((it) => ({
+  const placedBoxes: Array<{ ownerId?: string; x1: number; y1: number; x2: number; y2: number }> = items.map((it) => ({
+    ownerId: it.node.id,
     x1: it.node.x - (it.radius + 4),
     y1: it.node.y - (it.radius + 4),
     x2: it.node.x + (it.radius + 4),
@@ -725,7 +726,7 @@ export function resolveIntelligentLabels(
         x: item.node.x,
         y: item.node.y,
         anchor: 'middle',
-        dy: item.radius + 15,
+        dy: item.radius + 17,
         dx: 0,
         visible: false,
         priority: item.priority,
@@ -734,21 +735,16 @@ export function resolveIntelligentLabels(
     }
 
     const estW = (Math.max(4, item.node.label.length) * 8.2 + 16) / scaleFactor;
-    const estH = 22 / scaleFactor;
+    const estH = 20 / scaleFactor;
 
     const candidates: Array<{ dx: number; dy: number; anchor: 'middle' | 'start' | 'end' }> = [
-      { dx: 0, dy: item.radius + 16, anchor: 'middle' },
-      { dx: 0, dy: -(item.radius + 10), anchor: 'middle' },
+      { dx: 0, dy: item.radius + 18, anchor: 'middle' },
+      { dx: 0, dy: -(item.radius + 11), anchor: 'middle' },
     ];
 
     let chosen: { dx: number; dy: number; anchor: 'middle' | 'start' | 'end' } | null = null;
     for (const cand of candidates) {
-      const cx =
-        cand.anchor === 'middle'
-          ? item.node.x + cand.dx
-          : cand.anchor === 'start'
-          ? item.node.x + cand.dx + estW / 2
-          : item.node.x + cand.dx - estW / 2;
+      const cx = item.node.x + cand.dx;
       const cy = item.node.y + cand.dy - 4;
       const box = {
         x1: cx - estW / 2,
@@ -758,7 +754,9 @@ export function resolveIntelligentLabels(
       };
 
       const collides = placedBoxes.some(
-        (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+        (b) =>
+          b.ownerId !== item.node.id &&
+          !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
       );
       if (!collides) {
         chosen = cand;

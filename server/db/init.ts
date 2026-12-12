@@ -20,6 +20,25 @@ import {
   SEED_CAREER_EVENTS,
   SEED_INVESTMENTS,
 } from './seedEnrichments';
+import {
+  ENTITY_AVATARS,
+  INITIAL_RESEARCH_CHECKPOINTS,
+  VERIFIED_CAREER_EVENTS_21,
+  VERIFIED_INVESTMENTS_21,
+  VERIFIED_RELATIONSHIPS_21,
+} from './seedResearch21';
+
+const NEWSROOM_AI_CONFIG_V21 = {
+  provider: 'Google Gemini',
+  model: 'gemini-4-hydrogen',
+  promptVersion: 'darticle-fa-v2.1-newsroom',
+  outputLanguage: 'fa',
+  maxSummarySentences: 4,
+  autoPublishConfidenceThreshold: 0.8,
+  reviewConfidenceThreshold: 0.55,
+  systemPromptTemplate:
+    'شما مجری ارشد تحریریه اقتصادی و فناوری دارتیکل هستید. خبر یا متن را با فارسی طبیعی، رسا و حرفه‌ای استودیوهای تحلیلی گزارش کنید؛ نه ترجمه تحت‌اللفظی. ساختار گزارش: ابتدا خبر یا رویداد اصلی، سپس اهمیت راهبردی برای بازار سرمایه و فناوری، و در پایان پیامد کلیدی همراه با حداکثر ۳ نکته تحلیلی مجزا بدون ادعای ساختگی.',
+};
 
 function ensureV2Sync(): void {
   const db = getDb();
@@ -137,7 +156,7 @@ function ensureV2Sync(): void {
         confidence = excluded.confidence,
         notes = excluded.notes`
     );
-    for (const r of SEED_RELATIONSHIPS) {
+    for (const r of [...SEED_RELATIONSHIPS, ...VERIFIED_RELATIONSHIPS_21]) {
       upsertRel.run(
         r.id,
         r.sourceId,
@@ -165,7 +184,7 @@ function ensureV2Sync(): void {
         is_current, company_outcome, outcome_note_fa, summary_fa, source_url, sort_order
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    for (const ce of SEED_CAREER_EVENTS) {
+    for (const ce of [...SEED_CAREER_EVENTS, ...VERIFIED_CAREER_EVENTS_21]) {
       upsertCareer.run(
         ce.id,
         ce.entityId,
@@ -186,15 +205,29 @@ function ensureV2Sync(): void {
       );
     }
 
-    // Sync investments
+    // Sync investments (with verification_status)
     const upsertInv = db.prepare(
-      `INSERT OR IGNORE INTO investments (
+      `INSERT INTO investments (
         id, investor_entity_id, target_entity_id, target_name, target_name_fa,
         investment_date, investment_type, vehicle_name, round_or_stage,
-        amount_display, status, source_name, source_url, notes_fa
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        amount_display, status, source_name, source_url, notes_fa, verification_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        target_entity_id = excluded.target_entity_id,
+        target_name = excluded.target_name,
+        target_name_fa = excluded.target_name_fa,
+        investment_date = excluded.investment_date,
+        investment_type = excluded.investment_type,
+        vehicle_name = excluded.vehicle_name,
+        round_or_stage = excluded.round_or_stage,
+        amount_display = excluded.amount_display,
+        status = excluded.status,
+        source_name = excluded.source_name,
+        source_url = excluded.source_url,
+        notes_fa = excluded.notes_fa,
+        verification_status = excluded.verification_status`
     );
-    for (const inv of SEED_INVESTMENTS) {
+    for (const inv of [...SEED_INVESTMENTS, ...VERIFIED_INVESTMENTS_21]) {
       upsertInv.run(
         inv.id,
         inv.investorEntityId,
@@ -209,8 +242,61 @@ function ensureV2Sync(): void {
         inv.status,
         inv.sourceName,
         inv.sourceUrl,
-        inv.notesFa
+        inv.notesFa,
+        inv.verificationStatus ?? 'verified'
       );
+    }
+
+    // Sync verified entity profile avatars & provenance without overwriting custom admin uploads
+    const updateAvatar = db.prepare(
+      `UPDATE persons
+       SET image_url = ?, image_provenance_json = ?
+       WHERE id = ? AND (image_url IS NULL OR image_url = '' OR image_url LIKE '/assets/avatars/%')`
+    );
+    for (const [entityId, entry] of Object.entries(ENTITY_AVATARS)) {
+      updateAvatar.run(entry.imageUrl, JSON.stringify(entry.provenance), entityId);
+    }
+
+    // Sync initial research checkpoints idempotently
+    const upsertChk = db.prepare(
+      `INSERT OR IGNORE INTO research_checkpoints (
+        id, entity_id, category, last_researched_at, source_cursor, status, records_added, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const chk of INITIAL_RESEARCH_CHECKPOINTS) {
+      upsertChk.run(
+        chk.id,
+        chk.entityId,
+        chk.category,
+        chk.lastResearchedAt,
+        chk.sourceCursor,
+        chk.status,
+        chk.recordsAdded,
+        chk.notes
+      );
+    }
+
+    // Upgrade legacy darticle-fa-v2.0 ai_config automatically to Darticle 2.1 Persian newsroom standard
+    const aiRow = db.prepare("SELECT value_json FROM system_settings WHERE key = 'ai_config'").get() as
+      | { value_json: string }
+      | undefined;
+    if (!aiRow) {
+      db.prepare('INSERT INTO system_settings (key, value_json) VALUES (?, ?)').run(
+        'ai_config',
+        JSON.stringify(NEWSROOM_AI_CONFIG_V21)
+      );
+    } else {
+      try {
+        const parsed = JSON.parse(aiRow.value_json) as { promptVersion?: string };
+        if (!parsed.promptVersion || parsed.promptVersion === 'darticle-fa-v2.0') {
+          db.prepare('UPDATE system_settings SET value_json = ? WHERE key = ?').run(
+            JSON.stringify({ ...NEWSROOM_AI_CONFIG_V21, ...parsed, ...NEWSROOM_AI_CONFIG_V21 }),
+            'ai_config'
+          );
+        }
+      } catch {
+        // leave corrupted manual override untouched
+      }
     }
 
     db.exec('COMMIT');
@@ -474,20 +560,9 @@ export function ensureSeeded(): void {
       );
     }
 
-    const defaultAiConfig = {
-      provider: 'Google Gemini',
-      model: 'gemini-4-hydrogen',
-      promptVersion: 'darticle-fa-v2.0',
-      outputLanguage: 'fa',
-      maxSummarySentences: 3,
-      autoPublishConfidenceThreshold: 0.80,
-      reviewConfidenceThreshold: 0.55,
-      systemPromptTemplate:
-        'شما سردبیر هوش مصنوعی دارتیکل هستید. متن اصلی را تحلیل کرده و خلاصه‌ای موجز در ۲ تا ۴ جمله فارسی روان، حداکثر ۳ نکته کلیدی و اصطلاحات تخصصی ضروری استخراج کنید. هرگز نقل‌قول نسازید و اسامی خاص را دستکاری نکنید.',
-    };
     db.prepare(`INSERT OR IGNORE INTO system_settings (key, value_json) VALUES (?, ?)`).run(
       'ai_config',
-      JSON.stringify(defaultAiConfig)
+      JSON.stringify(NEWSROOM_AI_CONFIG_V21)
     );
     db.prepare(`INSERT OR IGNORE INTO system_settings (key, value_json) VALUES (?, ?)`).run(
       'launch_watermark',

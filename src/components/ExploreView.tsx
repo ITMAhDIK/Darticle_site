@@ -4,6 +4,7 @@ import { apiFetch } from '../api/client';
 import type { ContentItem, Person, Topic, UserProfile } from '../types/darticle';
 import { formatDomainFa, formatEntityTypeFa } from '../utils/labels';
 import { ContentCard } from './ContentCard';
+import { EntityAvatar } from './EntityAvatar';
 
 interface ScoredExploreEntity {
   entity: Person;
@@ -213,16 +214,25 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectEntity(entity.id)}
-                    className="text-right block w-full group"
+                    className="text-right w-full group flex items-center gap-3 mb-2"
                   >
-                    <h3 className="text-base font-bold text-stone-900 dark:text-slate-100 group-hover:text-blue-800 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1.5">
-                      {entity.entityType !== 'person' && (
-                        <Building2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-                      )}
-                      <span>{entity.nameFa}</span>
-                    </h3>
-                    <div className="text-xs text-stone-400 font-editorial-latin mb-1.5" dir="ltr">
-                      {entity.name}
+                    <EntityAvatar
+                      nameFa={entity.nameFa}
+                      name={entity.name}
+                      imageUrl={entity.imageUrl}
+                      entityType={entity.entityType}
+                      size="md"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold text-stone-900 dark:text-slate-100 group-hover:text-blue-800 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1.5 truncate">
+                        {entity.entityType !== 'person' && !entity.imageUrl && (
+                          <Building2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                        )}
+                        <span className="truncate">{entity.nameFa}</span>
+                      </h3>
+                      <div className="text-xs text-stone-400 font-editorial-latin truncate" dir="ltr">
+                        {entity.name}
+                      </div>
                     </div>
                   </button>
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { Bookmark, ExternalLink, Heart, Sparkles, UserCheck, UserPlus } from 'lucide-react';
 import type { ContentItem } from '../types/darticle';
 import { formatContentTypeFa, formatDateFa, formatDomainFa, formatEntityTypeFa } from '../utils/labels';
+import { EntityAvatar } from './EntityAvatar';
 
 interface ContentCardProps {
   item: ContentItem;
@@ -71,9 +72,16 @@ export const ContentCard: React.FC<ContentCardProps> = ({
         <button
           type="button"
           onClick={() => onSelectEntity(item.authorId)}
-          className="font-semibold text-stone-900 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-400 transition-colors text-right"
+          className="inline-flex items-center gap-2 font-semibold text-stone-900 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-400 transition-colors text-right"
         >
-          {item.authorNameFa}
+          <EntityAvatar
+            nameFa={item.authorNameFa}
+            name={item.authorName}
+            imageUrl={item.authorImageUrl}
+            entityType={item.authorEntityType}
+            size="xs"
+          />
+          <span>{item.authorNameFa}</span>
         </button>
         <span className="text-xs text-stone-400 dark:text-slate-500 font-editorial-latin" dir="ltr">
           {item.authorName}
@@ -88,9 +96,21 @@ export const ContentCard: React.FC<ContentCardProps> = ({
         )}
       </div>
 
-      {/* Persian & Original Titles */}
+      {/* Persian & Original Titles (Persian title directly opens canonical external source) */}
       <h3 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-slate-50 leading-snug mb-1.5">
-        {item.persianTitle}
+        <a
+          href={item.canonicalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => onOpenSource(item.id, item.canonicalUrl)}
+          className="group inline-flex items-baseline gap-1.5 hover:text-blue-800 dark:hover:text-blue-400 transition-colors"
+        >
+          <span>{item.persianTitle}</span>
+          <ExternalLink
+            className="w-3.5 h-3.5 text-stone-400 group-hover:text-blue-700 dark:group-hover:text-blue-400 shrink-0 translate-y-0.5 transition-colors"
+            aria-hidden="true"
+          />
+        </a>
       </h3>
       <p className="text-xs text-stone-500 dark:text-slate-400 font-editorial-latin mb-3 truncate" dir="ltr">
         {item.originalTitle}

@@ -31,8 +31,12 @@ import { AdminPanelView } from './components/AdminPanelView';
 import { SearchModal } from './components/SearchModal';
 import { AuthOnboardingModal } from './components/AuthOnboardingModal';
 import { AddEntityModal } from './components/AddEntityModal';
-
-type PrimaryTab = 'home' | 'explore' | 'my_world' | 'network' | 'topics' | 'profile';
+import {
+  buildRouteUrl,
+  parseRouteFromLocation,
+  type PrimaryTab,
+  type RouteState,
+} from './utils/routes';
 
 const PRIMARY_NAV: Array<{ id: PrimaryTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'home', label: 'خانه', icon: Home },
@@ -52,13 +56,30 @@ export function App() {
     }
   });
 
-  const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
-  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
-  const [publicUsername, setPublicUsername] = useState<string | null>(null);
+  const [initialRoute] = useState<RouteState>(() => {
+    let savedSpaPath = '';
+    try {
+      savedSpaPath = sessionStorage.getItem('spa_path') || '';
+      if (savedSpaPath) sessionStorage.removeItem('spa_path');
+    } catch {
+      // ignore
+    }
+    return parseRouteFromLocation(
+      window.location.pathname,
+      window.location.search,
+      window.location.hash,
+      import.meta.env.BASE_URL || '/',
+      savedSpaPath
+    );
+  });
+
+  const [activeTab, setActiveTab] = useState<PrimaryTab>(initialRoute.tab);
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(initialRoute.entityId);
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(initialRoute.topicId);
+  const [publicUsername, setPublicUsername] = useState<string | null>(initialRoute.publicUsername);
   const [networkInitialMode, setNetworkInitialMode] = useState<'global' | 'personal'>('global');
   const [networkInitialPersonalId, setNetworkInitialPersonalId] = useState<string | null>(null);
-  const [isAdminRoute, setIsAdminRoute] = useState(false);
+  const [isAdminRoute, setIsAdminRoute] = useState(initialRoute.isAdmin);
 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -68,6 +89,19 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [addEntityModalOpen, setAddEntityModalOpen] = useState(false);
+
+  const syncUrlState = (next: Partial<RouteState>, replace = false) => {
+    if (next.isAdmin) return;
+    const targetUrl = buildRouteUrl(next, import.meta.env.BASE_URL || '/');
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    if (targetUrl && targetUrl !== currentPath) {
+      if (replace) {
+        window.history.replaceState({}, '', targetUrl);
+      } else {
+        window.history.pushState({}, '', targetUrl);
+      }
+    }
+  };
 
   // Sync theme to <html>
   useEffect(() => {
@@ -84,49 +118,26 @@ export function App() {
     }
   }, [theme]);
 
-  // Initial URL + SPA fallback path parsing
+  // Normalize initial SPA URL & listen to browser Back/Forward (popstate)
   useEffect(() => {
-    let savedSpaPath = '';
-    try {
-      savedSpaPath = sessionStorage.getItem('spa_path') || '';
-      if (savedSpaPath) sessionStorage.removeItem('spa_path');
-    } catch {
-      // ignore
+    if (!initialRoute.isAdmin && initialRoute.autostart) {
+      syncUrlState({ tab: initialRoute.tab }, true);
     }
-
-    const params = new URLSearchParams(window.location.search);
-    const hash = window.location.hash;
-    const pathToInspect = savedSpaPath || window.location.pathname;
-
-    if (params.get('view') === 'admin' || hash === '#admin') {
-      setIsAdminRoute(true);
-      return;
-    }
-
-    const atMatch = pathToInspect.match(/\/@([A-Za-z0-9]{3,15})/);
-    const qUser = params.get('u');
-    if (atMatch?.[1]) {
-      setPublicUsername(atMatch[1]);
-    } else if (qUser) {
-      setPublicUsername(qUser);
-    }
-
-    const qEntity = params.get('entity');
-    if (qEntity) {
-      setSelectedEntityId(qEntity);
-    }
-    const qTopic = params.get('topic');
-    if (qTopic) {
-      setSelectedTopicId(qTopic);
-      setActiveTab('topics');
-    }
-
-    const qTab = params.get('tab') as PrimaryTab | null;
-    if (qTab && PRIMARY_NAV.some((n) => n.id === qTab)) {
-      setActiveTab(qTab);
-    } else if (params.get('autostart') === '1') {
-      setActiveTab('explore');
-    }
+    const onPopState = () => {
+      const parsed = parseRouteFromLocation(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash,
+        import.meta.env.BASE_URL || '/'
+      );
+      setIsAdminRoute(parsed.isAdmin);
+      setPublicUsername(parsed.publicUsername);
+      setSelectedEntityId(parsed.entityId);
+      setSelectedTopicId(parsed.topicId);
+      setActiveTab(parsed.tab);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // Load current session user (or gracefully display StaticBackendUnavailableError)
@@ -172,12 +183,17 @@ export function App() {
       setNetworkInitialMode('global');
       setNetworkInitialPersonalId(null);
     }
+    syncUrlState({
+      tab,
+      topicId: tab === 'topics' ? selectedTopicId : null,
+    });
   };
 
   const openEntity = (entityId: string) => {
     setPublicUsername(null);
     setIsAdminRoute(false);
     setSelectedEntityId(entityId);
+    syncUrlState({ entityId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -187,6 +203,7 @@ export function App() {
     setIsAdminRoute(false);
     setSelectedTopicId(topicId);
     setActiveTab('topics');
+    syncUrlState({ tab: 'topics', topicId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -222,15 +239,12 @@ export function App() {
     });
   };
 
-  const handleOpenSource = (contentId: string, url: string) => {
+  const handleOpenSource = (contentId: string, _url: string) => {
     if (user) {
       void apiFetch('/api/v1/events/interaction', {
         method: 'POST',
         body: JSON.stringify({ eventType: 'open_source', targetType: 'content', targetId: contentId }),
       }).catch(() => {});
-    }
-    if (url && /^https?:\/\//i.test(url)) {
-      window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -283,9 +297,24 @@ export function App() {
               onClick={() => navigateTab('home')}
               className="flex items-center gap-2.5 text-right shrink-0"
             >
-              <span className="w-8 h-8 rounded-lg bg-stone-900 dark:bg-blue-700 text-white flex items-center justify-center font-editorial-latin text-sm font-semibold">
-                D
-              </span>
+              <svg
+                viewBox="0 0 64 64"
+                fill="none"
+                className="w-8 h-8 shrink-0"
+                aria-hidden="true"
+              >
+                <rect width="64" height="64" rx="14" className="fill-stone-900 dark:fill-blue-700" />
+                <path
+                  d="M19 16H31.5C41.165 16 48 22.835 48 32C48 41.165 41.165 48 31.5 48H19V16Z"
+                  stroke="#F9F7F3"
+                  strokeWidth="3.75"
+                  strokeLinejoin="round"
+                />
+                <path d="M26 23V41" stroke="#93C5FD" strokeWidth="2.5" strokeLinecap="round" />
+                <circle cx="35.5" cy="27.5" r="2.75" fill="#F59E0B" />
+                <circle cx="35.5" cy="36.5" r="2.25" fill="#60A5FA" />
+                <path d="M26 32L35.5 27.5M26 32L35.5 36.5" stroke="#93C5FD" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
               <span className="leading-tight">
                 <span className="block text-base font-bold text-stone-900 dark:text-slate-50">دارتیکل</span>
                 <span className="hidden sm:block text-[10px] text-stone-500 dark:text-slate-400">
@@ -415,7 +444,10 @@ export function App() {
         {publicUsername ? (
           <PublicUserProfileView
             username={publicUsername}
-            onBack={() => setPublicUsername(null)}
+            onBack={() => {
+              setPublicUsername(null);
+              syncUrlState({ tab: activeTab, topicId: activeTab === 'topics' ? selectedTopicId : null });
+            }}
             onSelectEntity={openEntity}
             onSelectTopic={openTopic}
           />
@@ -423,7 +455,10 @@ export function App() {
           <EntityProfileView
             entityId={selectedEntityId}
             user={user}
-            onBack={() => setSelectedEntityId(null)}
+            onBack={() => {
+              setSelectedEntityId(null);
+              syncUrlState({ tab: activeTab, topicId: activeTab === 'topics' ? selectedTopicId : null });
+            }}
             onSelectEntity={openEntity}
             onSelectTopic={openTopic}
             onOpenAuth={() => setAuthModalOpen(true)}
@@ -467,6 +502,7 @@ export function App() {
               setNetworkInitialMode('personal');
               setNetworkInitialPersonalId(netId);
               setActiveTab('network');
+              syncUrlState({ tab: 'network' });
             }}
             onToggleFollowEntity={handleToggleFollowEntity}
             onToggleFollowTopic={handleToggleFollowTopic}
@@ -483,7 +519,10 @@ export function App() {
           <TopicsView
             user={user}
             selectedTopicId={selectedTopicId}
-            onSelectTopic={setSelectedTopicId}
+            onSelectTopic={(tid) => {
+              setSelectedTopicId(tid);
+              syncUrlState({ tab: 'topics', topicId: tid });
+            }}
             onSelectEntity={openEntity}
             onToggleFollowTopic={handleToggleFollowTopic}
             onToggleFollowEntity={handleToggleFollowEntity}
@@ -502,7 +541,10 @@ export function App() {
             onUserUpdated={(u) => setUser(u)}
             onSelectEntity={openEntity}
             onSelectTopic={openTopic}
-            onOpenPublicProfile={(uname) => setPublicUsername(uname)}
+            onOpenPublicProfile={(uname) => {
+              setPublicUsername(uname);
+              syncUrlState({ publicUsername: uname });
+            }}
             onToggleFollowEntity={handleToggleFollowEntity}
             onLike={handleLike}
             onSave={handleSave}

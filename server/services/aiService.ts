@@ -76,25 +76,45 @@ export interface AiPipelineOutput {
   publicationStatus: 'published' | 'review' | 'rejected';
 }
 
+export function buildNewsroomPrompt(input: AiPipelineInput): string {
+  return [
+    'شما مجری ارشد و سردبیر تحریریه اقتصادی-فناوری دارتیکل هستید (استاندارد استودیوی خبری دارتیکل ۲.۱).',
+    'تکلیف اصلی: گزارش زیر را نه به‌صورت ترجمه تحت‌اللفظی انگلیسی، بلکه با لحن طبیعی، مقتدر، شفاف و حرفه‌ای یک مجری/تحلیلگر تلویزیون اقتصادی فارسی بنویسید.',
+    'ساختار اجباری خلاصه فارسی (persianSummary) در ۲ تا ۴ جمله پیوسته:',
+    '۱) جمله اول (خبر اصلی): مهم‌ترین تصمیم، رخداد، محصول یا حرکت سرمایه‌ای را صریح و بی‌مقدمه بیان کنید.',
+    '۲) جمله میانی (چرایی و اهمیت راهبردی): توضیح دهید چرا این رخداد برای بازار سرمایه، تخصیص سرمایه یا رقابت فناوری مهم است.',
+    '۳) جمله پایانی (پیامد کلیدی): سیگنال عملی یا چشم‌انداز پیش‌رو برای سرمایه‌گذاران و بنیان‌گذاران را جمع‌بندی کنید.',
+    'قوانین دقت تحریریه: هرگز عدد، نام سرمایه‌گذار، مبلغ، یا نقل‌قول نسازید؛ نام‌های خاص را دقیق و استاندارد حفظ کنید؛ حداکثر ۳ نکته کلیدی غیرتکراری (keyTakeaways) و اصطلاحات ضروری را استخراج کنید.',
+    input.aiConfig.systemPromptTemplate ? `راهنمای تکمیلی سردبیر: ${input.aiConfig.systemPromptTemplate}` : '',
+    `Author / Entity: ${input.authorName}`,
+    `Content Type: ${input.contentType}`,
+    `Original Title: ${input.originalTitle}`,
+    `Source URL: ${input.sourceUrl}`,
+    `Available Topic IDs: ${input.availableTopicIds.join(', ')}`,
+    `Text:\n${input.rawText.slice(0, 5000)}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 export async function runAiContentPipeline(input: AiPipelineInput): Promise<AiPipelineOutput> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('کلید GEMINI_API_KEY در سرور تنظیم نشده است.');
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-  const prompt = [
-    input.aiConfig.systemPromptTemplate,
-    `Author: ${input.authorName}`,
-    `Content Type: ${input.contentType}`,
-    `Original Title: ${input.originalTitle}`,
-    `Source URL: ${input.sourceUrl}`,
-    `Available Topic IDs: ${input.availableTopicIds.join(', ')}`,
-    `Text:\n${input.rawText.slice(0, 5000)}`,
-  ].join('\n\n');
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+  const prompt = buildNewsroomPrompt(input);
 
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: input.aiConfig.model || 'gemini-4-hydrogen',
     contents: prompt,
     config: {
       responseMimeType: 'application/json',

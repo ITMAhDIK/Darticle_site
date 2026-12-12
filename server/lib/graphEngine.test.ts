@@ -66,5 +66,6 @@ describe('Darticle Knowledge Graph Engine', () => {
       1
     );
     assert.equal(labels['warren-buffett'].visible, true);
+    assert.equal(labels['charlie-munger'].visible, true);
   });
 });

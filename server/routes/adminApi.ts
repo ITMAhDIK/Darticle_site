@@ -182,7 +182,8 @@ adminRouter.get('/dashboard', requireAdmin, (_req, res) => {
   const allContentRows = db
     .prepare(
       `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-              p.entity_type as author_entity_type, p.verification_status as author_verification_status
+              p.entity_type as author_entity_type, p.image_url as author_image_url,
+              p.verification_status as author_verification_status
        FROM content_items ci JOIN persons p ON p.id = ci.author_id ORDER BY ci.ingested_at DESC LIMIT 50`
     )
     .all() as Array<Record<string, unknown>>;
@@ -904,7 +905,7 @@ adminRouter.post('/entities/:id/career', requireAdmin, (req: AuthedRequest, res)
 });
 
 adminRouter.post('/entities/:id/investments', requireAdmin, (req: AuthedRequest, res) => {
-  const { targetName, targetNameFa, investmentDate, investmentType, vehicleName, amountDisplay, status, sourceUrl, notesFa } = req.body as Record<string, unknown>;
+  const { targetName, targetNameFa, investmentDate, investmentType, vehicleName, amountDisplay, status, sourceUrl, notesFa, verificationStatus } = req.body as Record<string, unknown>;
   if (!targetNameFa || !investmentDate) {
     res.status(400).json({ error: 'نام شرکت هدف و تاریخ سرمایه‌گذاری الزامی است.' });
     return;
@@ -912,8 +913,8 @@ adminRouter.post('/entities/:id/investments', requireAdmin, (req: AuthedRequest,
   const db = getDb();
   const id = `inv-${crypto.randomBytes(6).toString('hex')}`;
   db.prepare(
-    `INSERT INTO investments (id, investor_entity_id, target_entity_id, target_name, target_name_fa, investment_date, investment_type, vehicle_name, amount_display, status, source_url, notes_fa)
-     VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO investments (id, investor_entity_id, target_entity_id, target_name, target_name_fa, investment_date, investment_type, vehicle_name, amount_display, status, source_url, notes_fa, verification_status)
+     VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     req.params.id,
@@ -925,10 +926,54 @@ adminRouter.post('/entities/:id/investments', requireAdmin, (req: AuthedRequest,
     amountDisplay ? String(amountDisplay) : null,
     String(status || 'unknown'),
     sourceUrl && isSafePublicHttpUrl(String(sourceUrl)) ? String(sourceUrl) : null,
-    notesFa ? String(notesFa) : null
+    notesFa ? String(notesFa) : null,
+    String(verificationStatus || 'verified')
   );
   logAdminAction(req.user?.userId || 'super_admin', 'ADD_INVESTMENT', req.params.id, { id });
   res.status(201).json({ id });
+});
+
+adminRouter.post('/research/checkpoints', requireAdmin, (req: AuthedRequest, res) => {
+  const { entityId, category, sourceCursor, status, recordsAdded, notes } = req.body as {
+    entityId?: string;
+    category?: 'investments' | 'career' | 'relationships' | 'profile_image';
+    sourceCursor?: string | null;
+    status?: 'completed' | 'partial' | 'needs_review';
+    recordsAdded?: number;
+    notes?: string | null;
+  };
+  if (!entityId?.trim() || !category) {
+    res.status(400).json({ error: 'شناسه موجودیت و دسته‌بندی پژوهش الزامی است.' });
+    return;
+  }
+  const db = getDb();
+  const id = `chk-${entityId.trim()}-${category}`;
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO research_checkpoints (
+      id, entity_id, category, last_researched_at, source_cursor, status, records_added, notes
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(entity_id, category) DO UPDATE SET
+      last_researched_at = excluded.last_researched_at,
+      source_cursor = excluded.source_cursor,
+      status = excluded.status,
+      records_added = excluded.records_added,
+      notes = excluded.notes`
+  ).run(
+    id,
+    entityId.trim(),
+    category,
+    now,
+    sourceCursor ?? null,
+    status || 'completed',
+    Number(recordsAdded ?? 0),
+    notes ?? null
+  );
+  logAdminAction(req.user?.userId || 'super_admin', 'UPSERT_RESEARCH_CHECKPOINT', entityId.trim(), {
+    category,
+    status: status || 'completed',
+  });
+  res.status(201).json({ id, entityId: entityId.trim(), category, lastResearchedAt: now });
 });
 
 adminRouter.post('/relationships', requireAdmin, (req: AuthedRequest, res) => {

@@ -213,6 +213,7 @@ export interface InvestmentRecord {
   sourceName: string | null;
   sourceUrl: string | null;
   notesFa: string | null;
+  verificationStatus?: 'verified' | 'unverified' | 'disputed';
 }
 
 export interface Topic {
@@ -278,6 +279,7 @@ export interface ContentItem {
   authorName: string;
   authorNameFa: string;
   authorEntityType?: UnifiedEntityType;
+  authorImageUrl?: string | null;
   authorVerificationStatus: VerificationStatus;
   authorFollowed?: boolean;
   attributionRole: AttributionRole;
@@ -315,6 +317,7 @@ export interface RelationshipEdge {
   confidence: number;
   notes: string | null;
   isPersonalOverlay?: boolean;
+  otherNameFa?: string;
 }
 
 export interface GraphNode {
@@ -328,6 +331,8 @@ export interface GraphNode {
   verificationStatus: VerificationStatus;
   shortBioFa?: string;
   website?: string | null;
+  imageUrl?: string | null;
+  xHandle?: string | null;
   isPersonal?: boolean;
   memberCount?: number;
   organizations?: Array<{
@@ -417,6 +422,17 @@ export interface UserProfile {
   interests: string[];
   onboardingCompleted: boolean;
   languagePref: string;
+}
+
+export interface ResearchCheckpoint {
+  id: string;
+  entityId: string;
+  category: 'investments' | 'career' | 'relationships' | 'profile_image';
+  lastResearchedAt: string;
+  sourceCursor: string | null;
+  status: 'completed' | 'partial' | 'needs_review';
+  recordsAdded: number;
+  notes: string | null;
 }
 
 export interface UserUniverseList {

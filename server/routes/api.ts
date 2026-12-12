@@ -22,6 +22,7 @@ import {
   mapPersonRow,
   mapPersonalNetworkRow,
   mapRelationshipRow,
+  mapResearchCheckpointRow,
 } from '../db/queries';
 import {
   computeDeterministicGraphLayout,
@@ -53,6 +54,15 @@ export const apiRouter = express.Router();
 
 const MAX_PERSONAL_NETWORKS = 10;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2MB
+
+function extractXHandle(xUrlOrHandle?: string | null): string | null {
+  if (!xUrlOrHandle) return null;
+  const trimmed = xUrlOrHandle.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('@')) return trimmed;
+  const m = trimmed.match(/(?:x\.com|twitter\.com)\/@?([A-Za-z0-9_]+)/i);
+  return m ? `@${m[1]}` : null;
+}
 
 function isUsernameTakenInDb(candidateLower: string, excludeUserId?: string): boolean {
   const db = getDb();
@@ -674,7 +684,8 @@ apiRouter.get('/users/activity', requireUser, (req: AuthedRequest, res) => {
     const rows = db
       .prepare(
         `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-                p.entity_type as author_entity_type, p.verification_status as author_verification_status
+                p.entity_type as author_entity_type, p.image_url as author_image_url,
+                p.verification_status as author_verification_status
          FROM ${table} t
          JOIN content_items ci ON ci.id = t.content_id
          JOIN persons p ON p.id = ci.author_id
@@ -969,7 +980,8 @@ apiRouter.get('/home', (req: AuthedRequest, res) => {
   const rows = db
     .prepare(
       `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-              p.entity_type as author_entity_type, p.verification_status as author_verification_status,
+              p.entity_type as author_entity_type, p.image_url as author_image_url,
+              p.verification_status as author_verification_status,
               p.editorial_ranks_json
        FROM content_items ci
        JOIN persons p ON p.id = ci.author_id
@@ -1171,7 +1183,8 @@ apiRouter.get('/explore', (req: AuthedRequest, res) => {
   const contentRows = db
     .prepare(
       `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-              p.entity_type as author_entity_type, p.verification_status as author_verification_status
+              p.entity_type as author_entity_type, p.image_url as author_image_url,
+              p.verification_status as author_verification_status
        FROM content_items ci
        JOIN persons p ON p.id = ci.author_id
        WHERE ci.publication_status = 'published'
@@ -1380,7 +1393,8 @@ function getUnifiedEntityDetailHandler(req: AuthedRequest, res: express.Response
   const contentRows = db
     .prepare(
       `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-              p.entity_type as author_entity_type, p.verification_status as author_verification_status
+              p.entity_type as author_entity_type, p.image_url as author_image_url,
+              p.verification_status as author_verification_status
        FROM content_items ci
        JOIN persons p ON p.id = ci.author_id
        WHERE ci.publication_status = 'published'
@@ -1391,10 +1405,25 @@ function getUnifiedEntityDetailHandler(req: AuthedRequest, res: express.Response
 
   const content = contentRows.map((r) => mapContentRow(db, r, topicMap, req.user?.userId, followedIds));
 
+  const entityNameLookup = new Map<string, string>();
+  for (const r of db.prepare('SELECT id, name_fa FROM persons').all() as Array<{ id: string; name_fa: string }>) {
+    entityNameLookup.set(r.id, r.name_fa);
+  }
+  for (const r of db.prepare('SELECT id, name_fa FROM communities').all() as Array<{ id: string; name_fa: string }>) {
+    if (!entityNameLookup.has(r.id)) entityNameLookup.set(r.id, r.name_fa);
+  }
+
   const relRows = db
     .prepare('SELECT * FROM relationships WHERE source_id = ? OR target_id = ?')
     .all(entity.id, entity.id) as Array<Record<string, unknown>>;
-  const relationships = relRows.map(mapRelationshipRow);
+  const relationships = relRows.map((row) => {
+    const mapped = mapRelationshipRow(row);
+    const otherId = mapped.sourceId === entity.id ? mapped.targetId : mapped.sourceId;
+    return {
+      ...mapped,
+      otherNameFa: entityNameLookup.get(otherId) || otherId,
+    };
+  });
 
   const posRows = db
     .prepare('SELECT * FROM topic_positions WHERE person_id = ? ORDER BY published_at DESC')
@@ -1454,8 +1483,11 @@ function getUnifiedEntityDetailHandler(req: AuthedRequest, res: express.Response
 
   const relatedItemsForGraph = careerEvents.length > 0
     ? careerEvents.map((ce, idx) => ({
-        id: ce.organizationId || `ce-${ce.id}`,
-        label: entity.entityType === 'person' ? ce.organizationNameFa : `${ce.entityId}`,
+        id: entity.entityType === 'person' ? ce.organizationId || `ce-${ce.id}` : ce.entityId,
+        label:
+          entity.entityType === 'person'
+            ? ce.organizationNameFa
+            : entityNameLookup.get(ce.entityId) || ce.entityId,
         roleLabelFa: ce.roleTitleFa,
         nodeType: (entity.entityType === 'person' ? 'company' : 'person') as 'company' | 'person',
         companyOutcome: ce.companyOutcome,
@@ -1869,7 +1901,8 @@ apiRouter.get('/topics/:id', (req: AuthedRequest, res) => {
   const allContentRows = db
     .prepare(
       `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-              p.entity_type as author_entity_type, p.verification_status as author_verification_status
+              p.entity_type as author_entity_type, p.image_url as author_image_url,
+              p.verification_status as author_verification_status
        FROM content_items ci
        JOIN persons p ON p.id = ci.author_id
        WHERE ci.publication_status = 'published'
@@ -2148,10 +2181,11 @@ apiRouter.get('/networks', (req: AuthedRequest, res) => {
   const commMap = new Map(communities.map((c) => [c.id, c]));
   const nodes: Array<Omit<GraphNode, 'x' | 'y' | 'degree'>> = [];
 
+  const focusEntityId = req.query.focusEntityId ? String(req.query.focusEntityId) : undefined;
   for (const id of nodeIds) {
     const ent = entitiesMap.get(id);
     if (ent) {
-      if (domain && domain !== 'all' && !ent.domains.includes(domain)) continue;
+      if (domain && domain !== 'all' && !ent.domains.includes(domain) && id !== focusEntityId) continue;
       const graphNodeType: EntityType =
         ent.entityType === 'person'
           ? 'person'
@@ -2167,6 +2201,8 @@ apiRouter.get('/networks', (req: AuthedRequest, res) => {
         verificationStatus: ent.verificationStatus,
         shortBioFa: ent.shortBioFa,
         website: ent.officialWebsite,
+        imageUrl: ent.imageUrl,
+        xHandle: extractXHandle(ent.socialAccounts?.x),
         organizations: ent.organizations,
         communities: ent.communities,
       });
@@ -2428,6 +2464,115 @@ apiRouter.post('/networks/propose-relationship', requireUser, (req: AuthedReques
   res.status(201).json({ id, status: 'pending' });
 });
 
+apiRouter.get('/networks/search', (req: AuthedRequest, res) => {
+  const q = String(req.query.q || '').trim();
+  const db = getDb();
+  const relRows = db.prepare('SELECT source_id, target_id FROM relationships').all() as Array<{
+    source_id: string;
+    target_id: string;
+  }>;
+  const commRows = db.prepare('SELECT * FROM communities').all() as Array<Record<string, unknown>>;
+
+  const degreeMap: Record<string, number> = {};
+  for (const r of relRows) {
+    degreeMap[r.source_id] = (degreeMap[r.source_id] ?? 0) + 1;
+    degreeMap[r.target_id] = (degreeMap[r.target_id] ?? 0) + 1;
+  }
+  for (const c of commRows) {
+    const cid = String(c.id);
+    const members = JSON.parse(String(c.member_person_ids_json || '[]')) as string[];
+    degreeMap[cid] = (degreeMap[cid] ?? 0) + members.length;
+    for (const pid of members) {
+      degreeMap[pid] = (degreeMap[pid] ?? 0) + 1;
+    }
+  }
+
+  const entityRows = db
+    .prepare("SELECT * FROM persons WHERE verification_status != 'rejected'")
+    .all() as Array<Record<string, unknown>>;
+
+  const candidates = entityRows.map((row) => {
+    const p = mapPersonRow(row);
+    const xHandle = extractXHandle(p.socialAccounts?.x);
+    return {
+      id: p.id,
+      name: p.name,
+      nameFa: p.nameFa,
+      nodeType: (p.entityType === 'person' ? 'person' : classifyOrgEntityType(p.title || p.entityType)) as EntityType,
+      entitySubtype: p.titleFa || p.title,
+      domain: p.domains[0] || 'technology',
+      domains: p.domains,
+      verificationStatus: p.verificationStatus,
+      imageUrl: p.imageUrl,
+      xHandle,
+      degree: degreeMap[p.id] ?? 0,
+      searchHaystack: [
+        p.name,
+        p.nameFa,
+        p.title,
+        p.titleFa,
+        ...p.aliases,
+        p.socialAccounts?.x,
+        xHandle,
+        xHandle?.replace(/^@/, ''),
+      ],
+    };
+  });
+
+  for (const c of commRows) {
+    const cid = String(c.id);
+    const name = String(c.name);
+    const nameFa = String(c.name_fa);
+    candidates.push({
+      id: cid,
+      name,
+      nameFa,
+      nodeType: 'community',
+      entitySubtype: 'جامعه فکری',
+      domain: String(c.domain),
+      domains: [String(c.domain)],
+      verificationStatus: 'verified',
+      imageUrl: null,
+      xHandle: null,
+      degree: degreeMap[cid] ?? 0,
+      searchHaystack: [name, nameFa, String(c.description_fa || '')],
+    });
+  }
+
+  const cleanQ = q.replace(/^@/, '');
+  const matched = q
+    ? candidates.filter((c) => matchBilingualText(q, c.searchHaystack) || matchBilingualText(cleanQ, c.searchHaystack))
+    : candidates;
+
+  matched.sort((a, b) => b.degree - a.degree || a.name.localeCompare(b.name));
+
+  res.json({
+    items: matched.slice(0, 20).map(({ searchHaystack: _ignore, ...rest }) => rest),
+  });
+});
+
+// === INCREMENTAL RESEARCH CHECKPOINTS ===
+
+apiRouter.get('/research/checkpoints', (req: AuthedRequest, res) => {
+  const db = getDb();
+  const { entityId, category } = req.query as Record<string, string | undefined>;
+  const clauses: string[] = [];
+  const params: string[] = [];
+  if (entityId) {
+    clauses.push('entity_id = ?');
+    params.push(entityId);
+  }
+  if (category) {
+    clauses.push('category = ?');
+    params.push(category);
+  }
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const rows = db
+    .prepare(`SELECT * FROM research_checkpoints ${where} ORDER BY last_researched_at DESC`)
+    .all(...params) as Array<Record<string, unknown>>;
+  res.json({ items: rows.map(mapResearchCheckpointRow) });
+});
+
 // === GLOBAL SEARCH (UNIFIED ENTITIES, TOPICS, CONTENT — NO COLLECTIONS, NO HIDING) ===
 
 apiRouter.get('/search', (req: AuthedRequest, res) => {
@@ -2446,11 +2591,24 @@ apiRouter.get('/search', (req: AuthedRequest, res) => {
     logInteractionEvent(req.user.userId, 'search', 'query', q);
   }
 
+  const cleanQ = q.replace(/^@/, '');
   const allEntities = (
     db.prepare("SELECT * FROM persons WHERE verification_status != 'rejected'").all() as Array<Record<string, unknown>>
   )
     .map((r) => mapPersonRow(r, followedEntityIds))
-    .filter((p) => matchBilingualText(q, [p.name, p.nameFa, p.title, p.titleFa, ...p.aliases]))
+    .filter((p) => {
+      const handle = extractXHandle(p.socialAccounts?.x);
+      return matchBilingualText(q, [
+        p.name,
+        p.nameFa,
+        p.title,
+        p.titleFa,
+        ...p.aliases,
+        p.socialAccounts?.x,
+        handle,
+        handle?.replace(/^@/, ''),
+      ]) || matchBilingualText(cleanQ, [handle, p.socialAccounts?.x]);
+    })
     .slice(0, 16);
 
   const people = allEntities.filter((e) => e.entityType === 'person').slice(0, 10);
@@ -2460,7 +2618,8 @@ apiRouter.get('/search', (req: AuthedRequest, res) => {
     db
       .prepare(
         `SELECT ci.*, p.name as author_name, p.name_fa as author_name_fa,
-                p.entity_type as author_entity_type, p.verification_status as author_verification_status
+                p.entity_type as author_entity_type, p.image_url as author_image_url,
+                p.verification_status as author_verification_status
          FROM content_items ci JOIN persons p ON p.id = ci.author_id
          WHERE ci.publication_status = 'published'`
       )

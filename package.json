@@ -8,7 +8,7 @@
     "start": "tsx server.ts",
     "build": "vite build",
     "lint": "tsc --noEmit",
-    "test": "tsx --test server/lib/*.test.ts server/routes/api.test.ts src/components/responsiveLayout.test.ts"
+    "test": "tsx --test server/lib/*.test.ts server/routes/api.test.ts src/components/responsiveLayout.test.ts src/utils/routes.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

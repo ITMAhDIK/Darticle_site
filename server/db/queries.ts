@@ -14,6 +14,7 @@ import type {
   ProvenanceRecord,
   RankingConfig,
   RelationshipEdge,
+  ResearchCheckpoint,
   Topic,
   UnifiedEntityType,
 } from '../../src/types/darticle';
@@ -132,6 +133,7 @@ export function mapContentRow(
     authorName: String(row.author_name ?? ''),
     authorNameFa: String(row.author_name_fa ?? ''),
     authorEntityType: ((row.author_entity_type as string | undefined) || 'person') as UnifiedEntityType,
+    authorImageUrl: (row.author_image_url as string | null) ?? null,
     authorVerificationStatus:
       (row.author_verification_status as ContentItem['authorVerificationStatus']) ?? 'verified',
     authorFollowed: followedEntityIds ? followedEntityIds.has(authorId) : undefined,
@@ -178,12 +180,13 @@ export function getAiConfig(db: DatabaseSync): AiConfig {
     return {
       provider: 'Google Gemini',
       model: 'gemini-4-hydrogen',
-      promptVersion: 'darticle-fa-v2.0',
+      promptVersion: 'darticle-fa-v2.1-newsroom',
       outputLanguage: 'fa',
-      maxSummarySentences: 3,
+      maxSummarySentences: 4,
       autoPublishConfidenceThreshold: 0.8,
       reviewConfidenceThreshold: 0.55,
-      systemPromptTemplate: 'خلاصه موجز ۲ تا ۴ جمله فارسی روان ارائه دهید.',
+      systemPromptTemplate:
+        'شما مجری ارشد تحریریه اقتصادی و فناوری دارتیکل هستید. خبر یا مقاله را با لحن فارسی معیار، پرقدرت و غیرترجمه‌زده یک مجری حرفه‌ای استودیو گزارش کنید: ۱) خبر اصلی، ۲) اهمیت راهبردی و پیامد سرمایه‌ای/فنی، ۳) چشم‌انداز پیش‌رو همراه با حداکثر ۳ نکته کلیدی متمایز.',
     };
   }
   return JSON.parse(row.value_json) as AiConfig;
@@ -262,6 +265,20 @@ export function mapInvestmentRow(row: Record<string, unknown>): InvestmentRecord
     sourceName: (row.source_name as string | null) ?? null,
     sourceUrl: (row.source_url as string | null) ?? null,
     notesFa: (row.notes_fa as string | null) ?? null,
+    verificationStatus: ((row.verification_status as string | undefined) || 'verified') as InvestmentRecord['verificationStatus'],
+  };
+}
+
+export function mapResearchCheckpointRow(row: Record<string, unknown>): ResearchCheckpoint {
+  return {
+    id: String(row.id),
+    entityId: String(row.entity_id),
+    category: row.category as ResearchCheckpoint['category'],
+    lastResearchedAt: String(row.last_researched_at),
+    sourceCursor: (row.source_cursor as string | null) ?? null,
+    status: row.status as ResearchCheckpoint['status'],
+    recordsAdded: Number(row.records_added ?? 0),
+    notes: (row.notes as string | null) ?? null,
   };
 }
 

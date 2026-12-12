@@ -49,7 +49,7 @@ async function startServer() {
   app.use(express.json({ limit: '4mb' }));
   app.use(attachAuthContext);
 
-  app.get('/api/health', (_req, res) => {
+  app.get(['/api/health', '/api/v1/health'], (_req, res) => {
     res.json({ status: 'ok', service: 'darticle', timestamp: new Date().toISOString() });
   });
 
@@ -75,6 +75,9 @@ async function startServer() {
 
   app.use('/api/v1', requireCsrfOnMutation, apiRouter);
   app.use('/api/v1/admin', requireCsrfOnMutation, adminRouter);
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'مسیر API یافت نشد.' });
+  });
 
   let viteServer: Awaited<ReturnType<typeof createViteServer>> | null = null;
   if (process.env.NODE_ENV === 'production') {

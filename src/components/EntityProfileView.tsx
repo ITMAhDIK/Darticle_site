@@ -27,6 +27,8 @@ import {
   formatInvestmentCategoryFa,
 } from '../utils/labels';
 import { ContentCard } from './ContentCard';
+import { EntityAvatar } from './EntityAvatar';
+import { EditorialLoader } from './EditorialLoader';
 
 interface CareerGraphPayload {
   nodes: Array<{
@@ -188,12 +190,7 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
   };
 
   if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-48 rounded-2xl bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 animate-pulse" />
-        <div className="h-64 rounded-2xl bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 animate-pulse" />
-      </div>
-    );
+    return <EditorialLoader label="در حال بارگذاری نمایه، سرمایه‌گذاری‌ها و اسناد..." />;
   }
 
   if (!data) {
@@ -228,38 +225,47 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
       {/* Entity Header */}
       <section className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-slate-400">
-              <span>{formatEntityTypeFa(entity.entityType)}</span>
-              <span aria-hidden="true">·</span>
-              <span>{entity.domains.map(formatDomainFa).join(' / ')}</span>
-              {entity.verificationStatus === 'unverified' && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-amber-700 dark:text-amber-400 font-medium">تاییدنشده (در انتظار بررسی)</span>
-                </>
-              )}
-              {entity.orgStatus && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{entity.orgStatus}</span>
-                </>
-              )}
-            </div>
+          <div className="flex items-start gap-4 sm:gap-5 max-w-3xl">
+            <EntityAvatar
+              nameFa={entity.nameFa}
+              name={entity.name}
+              imageUrl={entity.imageUrl}
+              entityType={entity.entityType}
+              size="xl"
+              className="mt-1"
+            />
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-slate-400">
+                <span>{formatEntityTypeFa(entity.entityType)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{entity.domains.map(formatDomainFa).join(' / ')}</span>
+                {entity.verificationStatus === 'unverified' && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-amber-700 dark:text-amber-400 font-medium">تاییدنشده (در انتظار بررسی)</span>
+                  </>
+                )}
+                {entity.orgStatus && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{entity.orgStatus}</span>
+                  </>
+                )}
+              </div>
 
-            <div className="flex flex-wrap items-baseline gap-3">
-              <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 dark:text-slate-50">
-                {entity.nameFa}
-              </h1>
-              <span className="text-sm text-stone-500 dark:text-slate-400 font-editorial-latin" dir="ltr">
-                {entity.name}
-              </span>
-            </div>
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 dark:text-slate-50">
+                  {entity.nameFa}
+                </h1>
+                <span className="text-sm text-stone-500 dark:text-slate-400 font-editorial-latin" dir="ltr">
+                  {entity.name}
+                </span>
+              </div>
 
-            <p className="text-sm font-medium text-stone-700 dark:text-slate-300">{entity.titleFa}</p>
-            <p className="text-sm text-stone-600 dark:text-slate-400 leading-relaxed pt-1">
-              {entity.shortBioFa}
-            </p>
+              <p className="text-sm font-medium text-stone-700 dark:text-slate-300">{entity.titleFa}</p>
+              <p className="text-sm text-stone-600 dark:text-slate-400 leading-relaxed pt-1">
+                {entity.shortBioFa}
+              </p>
 
             {/* Factual Provenance Metadata Row (never fabricated) */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-xs text-stone-500 dark:text-slate-400">
@@ -299,6 +305,7 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
                 ))}
               </div>
             )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -560,6 +567,7 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
                           x={labelX}
                           y={labelY}
                           textAnchor="middle"
+                          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
                           className="fill-stone-500 dark:fill-slate-400 text-[9px] font-mono-tabular"
                         >
                           {e.period}
@@ -662,7 +670,23 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
                       )}
                     </div>
                     <div className="text-xs font-mono-tabular text-stone-500 dark:text-slate-400 shrink-0">
-                      {ce.startDate || 'نامشخص'} — {ce.endDate || (ce.isCurrent ? 'اکنون' : 'نامشخص')}
+                      {ce.startDate ? (
+                        <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+                          {ce.startDate}
+                        </span>
+                      ) : (
+                        'نامشخص'
+                      )}
+                      {' — '}
+                      {ce.endDate ? (
+                        <span dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+                          {ce.endDate}
+                        </span>
+                      ) : ce.isCurrent ? (
+                        'اکنون'
+                      ) : (
+                        'نامشخص'
+                      )}
                     </div>
                   </div>
                 ))}
@@ -741,6 +765,17 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
                       {inv.roundOrStage && <span>مرحله: {inv.roundOrStage} · </span>}
                       {inv.amountDisplay && <span>مبلغ اعلام‌شده: {inv.amountDisplay} · </span>}
                       <span>وضعیت: {inv.status}</span>
+                      {inv.verificationStatus && (
+                        <span>
+                          {' '}
+                          ·{' '}
+                          {inv.verificationStatus === 'verified'
+                            ? 'تاییدشده'
+                            : inv.verificationStatus === 'disputed'
+                              ? 'مورد اختلاف'
+                              : 'در انتظار بررسی'}
+                        </span>
+                      )}
                     </div>
                     {inv.notesFa && (
                       <p className="text-xs text-stone-600 dark:text-slate-300 leading-relaxed">{inv.notesFa}</p>
@@ -811,7 +846,7 @@ export const EntityProfileView: React.FC<EntityProfileViewProps> = ({
                           onClick={() => onSelectEntity(otherId)}
                           className="text-xs font-bold text-blue-800 dark:text-blue-400 hover:underline"
                         >
-                          {otherId}
+                          {rel.otherNameFa || otherId}
                         </button>
                         <p className="text-xs text-stone-600 dark:text-slate-300">{rel.relationshipLabelFa}</p>
                       </div>

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, FileText, Hash, Search, User, X } from 'lucide-react';
+import { FileText, Hash, Search, X } from 'lucide-react';
 import { apiFetch } from '../api/client';
 import type { ContentItem, Person, Topic } from '../types/darticle';
 import { formatEntityTypeFa } from '../utils/labels';
+import { EntityAvatar } from './EntityAvatar';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -107,11 +108,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     className="w-full text-right px-4 py-3 hover:bg-stone-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-3 transition-colors"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      {ent.entityType === 'person' ? (
-                        <User className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
-                      ) : (
-                        <Building2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-                      )}
+                      <EntityAvatar
+                        nameFa={ent.nameFa}
+                        name={ent.name}
+                        imageUrl={ent.imageUrl}
+                        entityType={ent.entityType}
+                        size="sm"
+                      />
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-stone-900 dark:text-slate-100 truncate">
                           {ent.nameFa}{' '}
