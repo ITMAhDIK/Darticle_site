@@ -1,54 +1,66 @@
-# Darticle (دارتیکل) — Persian AI Knowledge & KOL Intelligence Platform
+# Darticle (دارتیکل) — A Person-First Knowledge & Intelligence Platform
 
-Darticle is a Persian-first (`fa`, RTL), source-preserving knowledge intelligence platform that curates, structures, summarizes, and connects insights from 180+ Key Opinion Leaders (KOLs) across **Financial Markets**, **Artificial Intelligence**, and **Startups & Entrepreneurship**.
+Darticle is a Persian-first (fa, RTL) knowledge and intelligence platform for **people from every field and interest**. It helps each user build a personal information space around the people they choose, then discovers, verifies, summarizes, and connects those people's public articles, posts, interviews, and ideas.
 
-## Key Implemented Capabilities
+Darticle is not limited to finance, AI, startups, or technology. Those may remain useful optional metadata areas, but users are not required to choose a predefined domain. The central experience is **personal groups → selected people → shared source-backed content → knowledge and relationships**.
 
-- **Source-First Explore & Personalized Feed (`برای شما` / `جدیدترین` / `محبوب‌ترین`)**: Preserves original English titles and canonical source URLs while delivering concise 2–4 sentence Persian summaries, up to 3 key takeaways, optional bilingual terminology, and video timestamps.
-- **KOL Directory & Rich Provenance Profiles**: Verified catalog of 183 real KOLs across finance, AI, and startups plus user-submitted unverified profiles. Missing biographical or financial fields explicitly display `یافت نشد` (never fabricated), and public net-worth values carry provenance records.
-- **My Universe (Domain-Independent Rankings)**: Personal lists per domain (`هوش مصنوعی من`, `بازارهای مالی من`, `استارتاپ‌های من`, or custom lists) where reordering is strictly isolated per domain and separate from global editorial rankings.
-- **Knowledge Graph & Personal Overlay**: Interactive SVG network graph separating verified global relationships (with evidence links) from private personal overlay nodes/edges and moderation-gated global relationship proposals.
-- **Topics & Consensus vs. Disagreement**: Hierarchical topic pages aggregating direct statements (`بیانیه مستقیم`) vs. syntheses across KOLs.
-- **Collections (Follow vs. Clone)**: Follow curated collections for live updates or clone them into independent private editable copies.
-- **Briefings & Alerts**: Daily/weekly intelligence briefings and user-managed keyword/entity alerts.
-- **Admin Control Center**: Protected by `ADMIN_PASSCODE` or atomic first-run passcode claim (`scrypt`), featuring KOL verification, moderation queue, source health toggles, ranking weight tuning, AI prompt/threshold configuration, and live Gemini content ingestion (`gemini-4-hydrogen` via `@google/genai`).
+## Product direction — Darticle 3.0
 
-## Running Locally
+- **Personal groups first**: Users create groups with names of their choice and add KOLs by searching names. A KOL does not need a predefined domain.
+- **Name-first KOL discovery**: Ambiguous names are disambiguated with candidate identities; unknown names can be submitted with only a name and enriched asynchronously.
+- **One canonical person and content corpus**: Each KOL and each source item is stored/processed once globally and reused by all groups and users.
+- **Universal audience**: The product can support science, medicine, arts, education, history, sports, law, design, finance, technology, and any other field.
+- **Explore Groups**: Team-curated groups and explicitly shared Pro-user groups are discoverable and sorted by valid likes.
+- **Home / Analytical Home**: Surfaces the user's own groups, followed people, and new content.
+- **Evidence-backed enrichment**: Biography, career timeline, photos, and KOL relationships are researched asynchronously with provenance and bounded-cost candidate generation.
+- **Optional Telegram delivery**: A paid 30-day Darticle credential connects users to @Darticle_ir_BOT; the site schedules preprocessed content digests.
+- **Financial safety**: SEP payment verification, ledger-based wallet accounting, non-withdrawable referral credit, and strict withdrawal limits.
+- **Privacy and control**: Users can reset inferred interest signals without losing follows, groups, likes, or saves.
 
-```bash
-npm install
-npm run dev
-```
+The authoritative implementation requirements are in [docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md](./docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md). Agent-specific rules are in [DARTICLE_AGENT_PLAYBOOK.md](./DARTICLE_AGENT_PLAYBOOK.md).
 
-The Express + Vite server runs on `http://localhost:3000`.
+## Current technology baseline
 
-### Optional Environment Variables (`.env`)
+- **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Vite.
+- **Backend**: Express on Node.js.
+- **Database**: SQLite via node:sqlite, WAL mode, foreign keys enabled.
+- **AI processing**: Server-side @google/genai; secrets must never be exposed to the browser.
+- **Architecture principle**: Preserve existing useful code and data; extend the current stack unless an evidence-based audit justifies a change.
 
-- `GEMINI_API_KEY`: Enables live server-side Gemini summarization in the Admin Panel (`/api/v1/admin/content/ingest`). Curated seeded content works out-of-the-box without a key.
-- `ADMIN_PASSCODE`: Optional preset admin passcode. When omitted, the Admin Panel offers an atomic first-run passcode claim flow.
-- `SESSION_SECRET`: Optional HMAC signing secret for session cookies/tokens.
+## Running locally
 
-## Verification & Testing
+    npm install
+    npm run dev
 
-```bash
-npx --yes tsx --test server/lib/engine.test.ts server/routes/api.test.ts
-npm run lint
-npm run build
-```
+The Express + Vite server runs on http://localhost:3000.
 
-## Documentation Index (`/docs`)
+### Environment variables
 
-- [`PRODUCT_SPECIFICATION.md`](./docs/PRODUCT_SPECIFICATION.md)
-- [`SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md)
-- [`DATABASE_SCHEMA.md`](./docs/DATABASE_SCHEMA.md)
-- [`API_DOCUMENTATION.md`](./docs/API_DOCUMENTATION.md)
-- [`CONTENT_INGESTION_ARCHITECTURE.md`](./docs/CONTENT_INGESTION_ARCHITECTURE.md)
-- [`AI_PROCESSING_ARCHITECTURE.md`](./docs/AI_PROCESSING_ARCHITECTURE.md)
-- [`KNOWLEDGE_GRAPH_DESIGN.md`](./docs/KNOWLEDGE_GRAPH_DESIGN.md)
-- [`RANKING_METHODOLOGY.md`](./docs/RANKING_METHODOLOGY.md)
-- [`SECURITY_AND_PRIVACY.md`](./docs/SECURITY_AND_PRIVACY.md)
-- [`TESTING_STRATEGY.md`](./docs/TESTING_STRATEGY.md)
-- [`IMPLEMENTATION_ROADMAP.md`](./docs/IMPLEMENTATION_ROADMAP.md)
-- [`OPERATIONS_GUIDE.md`](./docs/OPERATIONS_GUIDE.md)
-- [`KNOWN_LIMITATIONS.md`](./docs/KNOWN_LIMITATIONS.md)
-- [`PRODUCT_IDEAS_AND_INNOVATIONS.md`](./docs/PRODUCT_IDEAS_AND_INNOVATIONS.md)
+See .env.example. Values such as Gemini credentials, SEP merchant credentials, Telegram BotFather token, session secrets, and admin secrets must remain server-side. Never commit production secrets.
+
+## Verification & testing
+
+    npm test
+    npm run lint
+    npm run build
+
+Run migration and integration tests against an isolated copy of existing data. Never delete production data to make tests pass.
+
+## Documentation index
+
+- [DARTICLE_AGENT_PLAYBOOK.md](./DARTICLE_AGENT_PLAYBOOK.md) — permanent agent research, provenance, and implementation rules.
+- [docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md](./docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md) — authoritative Darticle 3.0 product and engineering requirements.
+- [docs/PRODUCT_SPECIFICATION.md](./docs/PRODUCT_SPECIFICATION.md) — concise product specification.
+- [docs/SYSTEM_ARCHITECTURE.md](./docs/SYSTEM_ARCHITECTURE.md) — current application architecture.
+- [docs/DATABASE_SCHEMA.md](./docs/DATABASE_SCHEMA.md) — current database schema overview.
+- [docs/API_DOCUMENTATION.md](./docs/API_DOCUMENTATION.md) — current API contracts.
+- [docs/CONTENT_INGESTION_ARCHITECTURE.md](./docs/CONTENT_INGESTION_ARCHITECTURE.md) — ingestion and deduplication.
+- [docs/AI_PROCESSING_ARCHITECTURE.md](./docs/AI_PROCESSING_ARCHITECTURE.md) — server-side AI processing and quality gates.
+- [docs/KNOWLEDGE_GRAPH_DESIGN.md](./docs/KNOWLEDGE_GRAPH_DESIGN.md) — graph provenance and personal/global isolation.
+- [docs/SECURITY_AND_PRIVACY.md](./docs/SECURITY_AND_PRIVACY.md) — security and privacy invariants.
+- [docs/TESTING_STRATEGY.md](./docs/TESTING_STRATEGY.md) — current testing strategy.
+- [docs/IMPLEMENTATION_ROADMAP.md](./docs/IMPLEMENTATION_ROADMAP.md) — implementation phases.
+- [docs/OPERATIONS_GUIDE.md](./docs/OPERATIONS_GUIDE.md) — operational guidance.
+- [docs/KNOWN_LIMITATIONS.md](./docs/KNOWN_LIMITATIONS.md) — verified implementation gaps and limitations.
+- [docs/PRODUCT_IDEAS_AND_INNOVATIONS.md](./docs/PRODUCT_IDEAS_AND_INNOVATIONS.md) — future opportunities.
+
