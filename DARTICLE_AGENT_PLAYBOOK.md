@@ -1,5 +1,7 @@
 # DARTICLE_AGENT_PLAYBOOK.md
-## Permanent AI Agent Instructions & Editorial Research Standard (Darticle 2.1)
+## Permanent AI Agent Instructions & Editorial Research Standard (Darticle 3.0)
+
+> **Version 3.0 product direction is authoritative.** Read docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md in full before product or engineering work. The original v2.1 research standards remain applicable only where they do not conflict with the Darticle 3.0 rules appended below.
 
 This playbook is the authoritative operational specification for automated research, AI summarization, media provenance, and database persistence across Darticle. Every agent session extending Darticle's knowledge base or summarization engine must follow these rules strictly.
 
@@ -95,3 +97,105 @@ Every investment record MUST explicitly classify its relationship mechanism via 
 2. Confirm automated tests (`npm test`) cover DB sync idempotency, search normalization, prompt rules, and API routes.
 3. Confirm `compile_applet` and `lint_applet` pass cleanly.
 4. Visually inspect the rendered application in Chromium (desktop & mobile viewports, LTR/RTL, light & dark modes) with zero console errors.
+
+
+---
+
+# DARTICLE 3.0 — AUTHORITATIVE PRODUCT AND AGENT EXECUTION RULES
+
+**This section supersedes any conflicting Darticle 2.1 product, onboarding, or audience assumptions above.** The existing editorial, attribution, source-provenance, anti-hallucination, database-persistence, and security standards remain active unless this section explicitly changes them.
+
+The complete implementation contract is maintained in docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md. Every agent session implementing Darticle 3.0 must read that document and this playbook before making changes.
+
+## 7. Universal Audience and Person-First Product Model
+
+Darticle is for people from **all fields and interests**, not only finance, AI, startups, and technology. Do not make a fixed domain selection mandatory during onboarding. The primary new-user action is **«ساخت گروه شخصی»**. Users decide which people matter to them and organize them into arbitrary personal groups.
+
+The current domain values are optional internal metadata and may support ranking/search. They must not limit which people can be added or be presented as the only way to navigate the product. A KOL may have no domain classification and still be a valid, fully supported person.
+
+## 8. Name-Only KOL Addition and Canonical Identity
+
+- The minimum user input is the KOL's name.
+- Search canonical people, aliases, transliterations, alternate scripts, and available verified identities.
+- When names collide, present concise identity candidates and let the user choose. Never merge on name similarity alone.
+- If there is no match, create a minimal pending profile/request and enqueue enrichment. Do not make the user fill a long form.
+- Adding a KOL to any personal group automatically follows the canonical person.
+- Separate group membership from global follow state so removal from one group does not accidentally unfollow a person still present in another group.
+- A KOL has one canonical profile and one shared content corpus, irrespective of how many users/groups contain that KOL.
+
+## 9. Global-Once Content Ingestion
+
+Run source discovery, fetching, attribution validation, summarization, and deduplication once per canonical person/source item. Reuse the same canonical content_items across all relevant users. Never download or summarize one person's content separately for each group or user.
+
+All source, copyright, licensing, confidence, and attribution requirements in this playbook remain mandatory. The same content tabs and evidence standards must apply to both editorial KOLs and user-requested KOLs.
+
+**Editorial voice update:** Keep Persian output concise, clear, and source-faithful, but adapt the style to the actual subject. Do not force finance/economics framing onto medicine, law, science, art, culture, history, sport, or other fields.
+
+## 10. Group Entitlements and Explore Groups
+
+- Free plan: maximum 3 personal groups and 10 KOLs in each group.
+- Free plan: no Darticle Telegram API key.
+- Pro users may explicitly publish/share their own groups in «اکسپلور حوزه‌ها».
+- Explore Groups includes team-curated groups and opted-in public Pro groups; default popularity sorting is based on valid unique likes.
+- Keep private groups private. Public sharing is opt-in and must preview what becomes public.
+- Other users should be able to preview and follow a public group or clone it into an independent copy. Document the difference.
+- Apply group quotas, Pro entitlements, ownership checks, and anti-abuse controls on the server, not just in the UI.
+- Do not destroy existing users' records when new Free quotas are deployed; define a grandfathering or upgrade path.
+
+## 11. Analytical Home and Personalization Reset
+
+Home / Analytical Home must surface the user's custom groups and the KOLs followed through them, alongside useful group recommendations.
+
+A user settings action must reset inferred interests learned from browsing, explore behavior, and likes. It must not delete follows, groups, group memberships, likes, saves, account profile, Telegram settings, or financial records. Use a reset timestamp/generation so pre-reset interactions are ignored when computing future interest scores, while original likes remain intact.
+
+Keep explicit follows, group membership, likes/saves, editorial rankings, popularity, and inferred interests as separate data concepts.
+
+## 12. Telegram, Darticle API Credentials, and Delivery
+
+- Telegram delivery entitlement price: 449,000 Toman per 30 days (4,490,000 Rial internally if storing Rial).
+- A Free user must not receive a Darticle Telegram API key. Enforce this on the server.
+- Do not confuse a user's Darticle API credential with the Telegram BotFather token. BotFather credentials remain server secrets.
+- Generate a high-entropy credential after verified payment; display raw key once; store only a secure hash; support expiry, rotation, and revocation.
+- Users send the Darticle key to @Darticle_ir_BOT in a private chat to link their Telegram account. Do not log or echo the key.
+- Users choose delivery windows/times and timezone in the website.
+- Prefer website-to-bot delivery: ingest and summarize content globally once, then let a scheduler select cached eligible items and send digests. Do not run an LLM agent for every user or each delivery.
+- Delivery must be deduplicated, retryable, logged, and subject to quiet hours, user preferences, entitlement expiry, and Telegram rate limits.
+
+## 13. SEP, Wallet, and Referral Financial Rules
+
+- Integrate SEP only with the exact merchant documentation and credentials provided. Never guess endpoint paths, signatures, terminal data, or callback protocol. Never trust the browser redirect; verify payments server-to-server.
+- Store money as integer Rial. Display Toman explicitly. 449,000 Toman = 4,490,000 Rial; 100,000 Toman = 1,000,000 Rial.
+- Wallet must use an immutable ledger and atomic DB transactions. Separate verified cash funds from promotional credits.
+- Withdrawable cash must not exceed verified net cash deposits less cash-funded spending, completed withdrawals, fees, and reserved withdrawals. Promo/referral credits are never withdrawable.
+- No negative balances, duplicate payment credits, duplicate referral rewards, or non-idempotent callbacks.
+- The user's immutable high-entropy user ID is also the referral code. Display it and a shareable referral link in the account profile.
+- A qualifying referred new user receives 100,000 Toman promotional Darticle credit, usable only on the platform and never withdrawable. Issue once, after configured eligibility/anti-abuse checks.
+- Do not claim legal approval. Flag stored-value, refund, withdrawal, payment, or compliance questions that need provider/legal confirmation.
+
+## 14. KOL Research Jobs: Three-Hour Target Without O(N²) Graph Scans
+
+Every newly added KOL (team- or user-added) must enter the same background enrichment pipeline. Create the profile shell immediately; enrich biography, career path, and image asynchronously. Target completion for core biography and relationship research within three hours under normal source/worker availability. Show statuses and failures honestly.
+
+**Never compare the new KOL against every KOL in the database.** Generate a bounded candidate set using indexes and cheap structured signals: shared organizations, roles/career events, documented co-founding/investment/advisory links, co-authored/interview evidence, communities, content/topic overlap, local graph neighborhoods, and optional embeddings. Score candidates deterministically, run expensive AI verification only on a bounded top-K set, batch work, cache evidence fingerprints, and update only the new KOL's local graph neighborhood.
+
+Every accepted relationship needs a source URL/source record, relationship type, confidence, provenance, and status. Shared industry or topic alone is not a relationship. Preserve the separation between the global evidence-backed graph and personal graph overlays.
+
+Use persistent jobs, checkpoints, bounded concurrency, provider rate limits, retries/backoff, dead-letter visibility, idempotency keys, and resume-on-restart behavior. Reuse existing research_checkpoints and project research infrastructure where practical.
+
+## 15. Like/Save Scroll Regression
+
+The Darticle 2.1 bug where liking or saving content jumps the feed to the top is a release-blocking regression. Inspect the actual React tree, handler flow, parent keys, routing, history updates, and feed refetch behavior. Fix the cause, not just the symptom. A like/save action must update one card without remounting the entire feed and must preserve scroll position, filters, and feed cursor. Preserve intentional scroll-to-top when navigating to a genuinely new route/profile. Add browser regression tests on desktop and mobile.
+
+## 16. Required Agent Workflow for Darticle 3.0
+
+1. Read this playbook and docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md in full. Also read the original AI Studio master prompt under public/assets/aistudio/ and the current README, product spec, roadmap, API docs, schema docs, security docs, and relevant source files.
+2. Audit before coding. Mark each requirement as implemented, partial, absent, or blocked. Verify the real schema and migrations; do not infer current behavior from old documentation alone.
+3. Preserve existing data and working functionality. Prefer additive, idempotent migrations and extension of existing tables/services over parallel subsystems.
+4. Make a phased implementation plan with dependencies, migration risks, API contracts, UI flows, acceptance criteria, and tests.
+5. Use creative product and engineering judgment. Challenge weak assumptions, identify better approaches, and explain trade-offs. Do not silently omit any explicit requirement.
+6. Implement complete vertical slices (UI + API + DB + authorization + background work + tests), not decorative or mocked UI.
+7. Run relevant unit, integration, migration, security, and end-to-end tests after each phase. Test with a copy of existing data, never wipe production data to make a migration pass.
+8. Do not claim SEP payments, Telegram delivery, AI research, biography, image, or graph functionality is complete unless the actual provider/worker/integration ran and evidence is available.
+9. Report exact files changed, migrations, endpoints, background workers, tests executed/results, unresolved blockers, required external credentials, and remaining risks.
+10. Do not deploy or merge a risky financial/security change without the relevant release gates.
+
