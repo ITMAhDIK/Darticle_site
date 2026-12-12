@@ -3021,3 +3021,115 @@ Be ambitious in product thinking, disciplined in engineering, thoughtful in UX, 
 Your goal is not merely to implement my ideas.
 
 **Your goal is to help build the best possible version of Darticle.**
+
+---
+
+# DARTICLE 3.0 — PRODUCT VISION OVERRIDE AND IMPLEMENTATION ADDENDUM
+
+**Version 3.0 is the current product direction. This addendum takes precedence over earlier sections of this prompt wherever audience, onboarding, domains, groups, KOL submission, Telegram, monetization, wallet, referrals, background enrichment, or like/save behavior conflict.** Preserve useful prior functionality and data; do not discard the rest of the original master prompt.
+
+Before coding, read these repository files in full:
+1. DARTICLE_AGENT_PLAYBOOK.md
+2. docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md
+3. README.md, docs/PRODUCT_SPECIFICATION.md, docs/IMPLEMENTATION_ROADMAP.md, docs/SYSTEM_ARCHITECTURE.md, docs/DATABASE_SCHEMA.md, docs/API_DOCUMENTATION.md, docs/SECURITY_AND_PRIVACY.md
+4. The actual relevant source files, tests, migration code, and current deployment configuration.
+
+## 3.0 Core direction
+
+Darticle is for **everyone and every field**. The platform must not be positioned or constrained as a finance/AI/startup/technology-only product. Do not force users to choose a predefined domain during onboarding. A new user should be invited to **«ساخت گروه شخصی»** and then add the people they want to follow. Existing domain tags may remain optional internal metadata; they are not mandatory KOL attributes or the only navigation system.
+
+A personal group may represent any idea the user chooses. The group's name is required; its description/category are optional. A KOL can be added without a domain, bio, role, social handle, or URL from the user.
+
+## 3.0.1 Name-first KOL discovery
+
+- User types a person's name only.
+- Search canonical people, aliases, transliterations, Persian/English spellings, and verified profile identifiers.
+- When multiple people match, show compact identity candidates and ask the user to select the intended one.
+- If no reliable match exists, accept the name alone, create a minimal pending profile/request, and queue enrichment.
+- Adding the person to a group automatically follows the canonical person.
+- Do not create duplicate people/profiles/content for each user or group.
+- Preserve clear states for pending identity resolution, enrichment, verified profile, and errors.
+
+## 3.0.2 Shared KOL profile and content
+
+Apply the same content intelligence pipeline to every KOL, whether team-added or user-requested. Discover and process the KOL's articles, tweets/threads, interviews and other supported content with source URLs, correct attribution, Persian summaries, quality/confidence checks, and provenance. A source item is collected and summarized once globally; all users/groups reuse the same canonical content record. Never re-download/re-summarize content per user.
+
+Adapt editorial tone to the subject. Do not force an economic/financial style on unrelated domains. Preserve all anti-hallucination, licensing, API policy, and source-first rules.
+
+## 3.0.3 Personal groups, Home, and Explore Groups
+
+- Free users can create up to 3 personal groups, each containing up to 10 KOLs.
+- Free users cannot receive/use a Darticle Telegram API key.
+- Keep plan limits configurable and enforced on the server. Do not delete existing over-limit data at migration time.
+- Home / Analytical Home must show the user's created groups and followed KOLs/content.
+- Add **«اکسپلور حوزه‌ها»** as a discovery surface for team-curated groups and groups voluntarily published by Pro users.
+- Pro users may explicitly share/publish their own groups. Private groups stay private unless the owner opts in.
+- Sort popularity by valid unique group likes, with deterministic tie-breakers and abuse prevention.
+- Support a clear follow-live vs. clone-independent-copy model.
+
+## 3.0.4 Personalization reset
+
+Add a Settings action that resets inferred interests learned from Explore browsing and likes. It must make recommendations behave as though the system has no prior interest signal from before reset. Do **not** delete follows, groups, group members, likes, saves, profile data, Telegram settings, purchases, wallet balances, or financial history. Clear interest aggregates/caches and set a reset timestamp or generation marker so old events do not recreate old interests.
+
+## 3.0.5 Telegram API and paid delivery
+
+Telegram handle: @Darticle_ir_BOT.
+
+- Telegram delivery/API entitlement: **449,000 Toman for 30 days** (4,490,000 Rial internally).
+- Generate the user Darticle API key only after an eligible authenticated user has a verified successful payment and entitlement.
+- Free users must not receive API keys. Keep Telegram entitlement distinct from Pro status unless intentionally changed by the product owner.
+- The Darticle key is not the Telegram BotFather token. The BotFather token stays in server secrets.
+- Generate high-entropy keys, display raw key once, persist only a secure hash and safe prefix, expire after 30 days, and support revoke/rotate.
+- User sends the key to @Darticle_ir_BOT in private chat to link the account. Never log or echo the raw key.
+- Let the user set delivery times/windows and timezone on the website.
+- Recommend a low-cost website-to-bot architecture: global ingestion workers do the expensive fetch/summarization once, a scheduler reads canonical cached content from Darticle's DB/API, and a Telegram worker sends deduplicated digests. Do not run an LLM agent per user/per message.
+- Use webhook when reliable HTTPS deployment supports it; maintain controlled polling as a fallback. Respect Telegram limits, quiet hours, expiry, preferences, and retries.
+
+## 3.0.6 SEP payment, wallet, and referrals
+
+- Integrate the requested SEP (سامان) gateway only according to the exact merchant/acquirer documents and credentials. The phrase “درگاه پرداخت کیش (سپ)” must be checked against the real merchant contract; never guess endpoints or signatures. Do not fake payment success.
+- Verify every transaction server-to-server and make callbacks idempotent. Store money as integer Rial and display Toman explicitly.
+- Wallet must have an immutable ledger and atomic transactions; separate withdrawable verified cash from non-withdrawable promotional credit.
+- The maximum withdrawable cash must never exceed verified net cash paid in, after applicable cash-funded spending, completed withdrawals, fees, and reservations. Promo credit is never withdrawable. Prevent negative balances and duplicate credits/debits.
+- The user's immutable high-entropy ID is also the referral code; expose it on the user's account/profile and provide a shareable link.
+- A qualifying referred new user receives 100,000 Toman (1,000,000 Rial) promotional credit, usable inside Darticle only and never cash-withdrawable. Issue it once after configured eligibility and anti-abuse checks.
+
+## 3.0.7 Automatic KOL research and network enrichment
+
+For every new KOL from now on, whether added by the team or a user:
+- Create a profile shell immediately.
+- Enqueue biography/career research, real profile-photo discovery with provenance, and relationship-network discovery.
+- Target completion of biography and relationship research within three hours under normal source/worker availability. Make this a measured SLO with visible statuses and failure states, not a synchronous request.
+- Do not perform an all-pairs comparison against every KOL. Generate a bounded candidate set using indexed shared organizations/career events, co-founding/investment/advisory evidence, interviews/co-authorship, communities, relevant topic/content overlap, graph neighbors, and optional cost-effective embeddings. Use deterministic scoring, top-K limits, batched AI verification, cached evidence fingerprints, and local graph updates.
+- Store evidence, source URLs, dates, confidence, and relationship verification status. Shared domain/topic alone is not a relationship. Never invent a biography, identity, portrait, or relationship.
+- Use persistent, resumable jobs with idempotency keys, bounded concurrency, rate limits, retry/backoff, checkpoints, and dead-letter visibility. Reuse existing research infrastructure where possible.
+
+## 3.0.8 Like/save scroll bug
+
+Fix the Darticle 2.1 regression where liking or saving content jumps the user to the top of the page. Inspect actual React keys, parent remounts, async handlers, route/history state, feed refetch behavior, default form submission, and scroll-reset code. A like/save must update only the relevant card and preserve current scroll, filters, and feed cursor. Preserve intentional scroll-to-top for real navigation. Add desktop and mobile browser regression tests with an item far down the feed.
+
+## 3.0.9 Existing stack and implementation discipline
+
+The current repository uses React 19 + TypeScript + Vite, Express, SQLite via node:sqlite with WAL, and server-side Gemini. Inspect and preserve this working stack unless evidence supports a change. Reuse existing canonical tables/services such as persons, content_items, user_universes, user_universe_items, user_entity_follows, user_interaction_events, research_checkpoints, and relationships where appropriate. Confirm their live definitions first; do not blindly copy this list or create competing parallel systems.
+
+All migrations must be additive, idempotent, non-destructive, and tested on a copy of existing data. Build complete vertical slices (UI, API, DB, authorization, background workers, tests, documentation). Do not present mock UI or a database placeholder as a completed feature.
+
+## 3.0.10 Creative mandate — Google AI Studio
+
+**I explicitly expect you to use your own creativity, not merely execute my numbered list mechanically.** Think as a co-founder-level product strategist, senior full-stack architect, AI systems engineer, security engineer, and UX designer.
+
+Identify missing steps and hidden edge cases. Challenge inefficient or contradictory assumptions respectfully. Propose simpler, cheaper, safer, more scalable approaches and explain trade-offs. Think about user delight, onboarding friction, trust, retention, accessibility, internationalization, observability, and long-term extensibility.
+
+Do not limit creativity to colors or UI decoration. Use it in product discovery, ranking, identity resolution, data modeling, delivery scheduling, financial safety, graph algorithms, caching, cost control, and operational workflows. You may introduce valuable complementary features when they clearly serve the mission, but do not add complexity without measurable benefit. Never silently drop a requirement or invent facts.
+
+## 3.0.11 Required execution sequence
+
+1. Audit the repository, tests, schema, data, current UI and integrations. Mark all requirements as implemented, partial, absent, or blocked.
+2. Produce an implementation map, dependency graph, schema migration plan, API contract, security/financial threat model, cost model, and acceptance criteria.
+3. Implement in the phases in docs/DARTICLE_3_0_IMPLEMENTATION_SPEC.md, prioritizing the complete group → KOL search → follow → shared content → Home flow.
+4. Run unit, integration, migration, security, and end-to-end tests at each milestone.
+5. Verify payment and Telegram behavior only with actual official provider/test credentials. Report any blocked part transparently.
+6. Keep documentation aligned with actual code.
+7. Submit a final report listing files changed, migrations, endpoints, worker behavior, tests and results, unresolved risks, and external credentials still required.
+
+**Definition of success:** Darticle welcomes any user, lets them build their own people-centric information space with minimal friction, keeps source content globally deduplicated, enriches new KOLs efficiently, and delivers reliable personalized knowledge through the web and optional Telegram without wasting AI tokens or compromising money, privacy, or data integrity.
