@@ -1,4 +1,6 @@
+import type { ContentItem } from '../../src/types/darticle';
 import { getDb } from './schema';
+import { computeContentFingerprint, normalizeSourceUrl } from '../lib/engine';
 import {
   SEED_COMMUNITIES,
   SEED_ORGANIZATIONS,
@@ -7,15 +9,19 @@ import {
 } from './seedData';
 import {
   LAUNCH_WATERMARK_ISO,
-  SEED_COLLECTIONS,
   SEED_CONTENT_ITEMS,
   SEED_RANKING_CONFIGS,
   SEED_RELATIONSHIPS,
   SEED_SOURCES,
   SEED_TOPIC_POSITIONS,
 } from './seedContent';
+import {
+  ORG_ENRICHMENTS,
+  SEED_CAREER_EVENTS,
+  SEED_INVESTMENTS,
+} from './seedEnrichments';
 
-function ensureNetworkSeedSync(): void {
+function ensureV2Sync(): void {
   const db = getDb();
   const now = '2026-12-10T07:00:00Z';
 
@@ -27,6 +33,73 @@ function ensureNetworkSeedSync(): void {
     );
     for (const o of SEED_ORGANIZATIONS) {
       upsertOrg.run(o.id, o.name, o.nameFa, o.orgType, o.domain, o.descriptionFa, o.website ?? null);
+    }
+
+    // Sync unified entity rows for all canonical organizations/labs/funds into persons table
+    const upsertOrgEntity = db.prepare(
+      `INSERT INTO persons (
+        id, slug, entity_type, name, name_fa, aliases_json, title, title_fa, short_bio_fa,
+        domains_json, roles_json, strategies_json, communities_json, organizations_json,
+        official_website, social_accounts_json, verification_status, editorial_ranks_json,
+        founded_date, headquarters, founders_json, products_json, funding_history_json,
+        acquisitions_json, research_areas_json, major_models_json, org_status,
+        source_links_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', '[]', ?, '{}', 'verified', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        entity_type = excluded.entity_type,
+        founded_date = COALESCE(persons.founded_date, excluded.founded_date),
+        headquarters = COALESCE(persons.headquarters, excluded.headquarters),
+        founders_json = CASE WHEN persons.founders_json = '[]' THEN excluded.founders_json ELSE persons.founders_json END,
+        products_json = CASE WHEN persons.products_json = '[]' THEN excluded.products_json ELSE persons.products_json END,
+        funding_history_json = CASE WHEN persons.funding_history_json = '[]' THEN excluded.funding_history_json ELSE persons.funding_history_json END,
+        acquisitions_json = CASE WHEN persons.acquisitions_json = '[]' THEN excluded.acquisitions_json ELSE persons.acquisitions_json END,
+        research_areas_json = CASE WHEN persons.research_areas_json = '[]' THEN excluded.research_areas_json ELSE persons.research_areas_json END,
+        major_models_json = CASE WHEN persons.major_models_json = '[]' THEN excluded.major_models_json ELSE persons.major_models_json END,
+        org_status = COALESCE(persons.org_status, excluded.org_status),
+        editorial_ranks_json = CASE WHEN persons.editorial_ranks_json = '{}' THEN excluded.editorial_ranks_json ELSE persons.editorial_ranks_json END`
+    );
+
+    for (const o of SEED_ORGANIZATIONS) {
+      const enrich = ORG_ENRICHMENTS[o.id];
+      const entityType = enrich?.entityType ?? 'organization';
+      const titleEn = o.orgType;
+      const titleFa =
+        entityType === 'research_lab'
+          ? 'آزمایشگاه پژوهشی هوش مصنوعی'
+          : entityType === 'investment_firm'
+            ? 'شرکت سرمایه‌گذاری خطرپذیر و مدیریت دارایی'
+            : entityType === 'fund'
+              ? 'صندوق سرمایه‌گذاری'
+              : entityType === 'company'
+                ? 'شرکت فناوری / عمومی'
+                : 'نهاد و اکوسیستم تخصصی';
+
+      upsertOrgEntity.run(
+        o.id,
+        o.id,
+        entityType,
+        o.name,
+        o.nameFa,
+        JSON.stringify([o.name, o.nameFa]),
+        titleEn,
+        titleFa,
+        o.descriptionFa,
+        JSON.stringify([o.domain]),
+        JSON.stringify([o.orgType]),
+        o.website ?? null,
+        JSON.stringify(enrich?.editorialRanks ?? { [o.domain]: 10 }),
+        enrich?.foundedDate ?? null,
+        enrich?.headquarters ?? null,
+        JSON.stringify(enrich?.founders ?? []),
+        JSON.stringify(enrich?.products ?? []),
+        JSON.stringify(enrich?.fundingHistory ?? []),
+        JSON.stringify(enrich?.acquisitions ?? []),
+        JSON.stringify(enrich?.researchAreas ?? []),
+        JSON.stringify(enrich?.majorModels ?? []),
+        enrich?.orgStatus ?? 'فعال',
+        o.website ? JSON.stringify([{ url: o.website, sourceType: 'website', label: o.name }]) : '[]',
+        now
+      );
     }
 
     const upsertComm = db.prepare(
@@ -83,6 +156,63 @@ function ensureNetworkSeedSync(): void {
         now
       );
     }
+
+    // Sync career events
+    const upsertCareer = db.prepare(
+      `INSERT OR IGNORE INTO career_events (
+        id, entity_id, organization_id, organization_name, organization_name_fa,
+        role_title, role_title_fa, relationship_role, start_date, end_date,
+        is_current, company_outcome, outcome_note_fa, summary_fa, source_url, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const ce of SEED_CAREER_EVENTS) {
+      upsertCareer.run(
+        ce.id,
+        ce.entityId,
+        ce.organizationId,
+        ce.organizationName,
+        ce.organizationNameFa,
+        ce.roleTitle,
+        ce.roleTitleFa,
+        ce.relationshipRole,
+        ce.startDate,
+        ce.endDate,
+        ce.isCurrent ? 1 : 0,
+        ce.companyOutcome,
+        ce.outcomeNoteFa,
+        ce.summaryFa,
+        ce.sourceUrl,
+        ce.sortOrder
+      );
+    }
+
+    // Sync investments
+    const upsertInv = db.prepare(
+      `INSERT OR IGNORE INTO investments (
+        id, investor_entity_id, target_entity_id, target_name, target_name_fa,
+        investment_date, investment_type, vehicle_name, round_or_stage,
+        amount_display, status, source_name, source_url, notes_fa
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const inv of SEED_INVESTMENTS) {
+      upsertInv.run(
+        inv.id,
+        inv.investorEntityId,
+        inv.targetEntityId,
+        inv.targetName,
+        inv.targetNameFa,
+        inv.investmentDate,
+        inv.investmentType,
+        inv.vehicleName,
+        inv.roundOrStage,
+        inv.amountDisplay,
+        inv.status,
+        inv.sourceName,
+        inv.sourceUrl,
+        inv.notesFa
+      );
+    }
+
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -92,9 +222,9 @@ function ensureNetworkSeedSync(): void {
 
 export function ensureSeeded(): void {
   const db = getDb();
-  const countRow = db.prepare('SELECT COUNT(*) as c FROM persons').get() as { c: number };
+  const countRow = db.prepare("SELECT COUNT(*) as c FROM persons WHERE entity_type = 'person'").get() as { c: number };
   if (countRow.c > 0) {
-    ensureNetworkSeedSync();
+    ensureV2Sync();
     return;
   }
 
@@ -102,49 +232,44 @@ export function ensureSeeded(): void {
 
   db.exec('BEGIN');
   try {
-    // Non-loginable editorial record for official curated collections
     db.prepare(
-      `INSERT INTO users (id, email, display_name, password_hash, role, language_pref, onboarding_completed, briefing_frequency, plan_tier, created_at)
+      `INSERT OR IGNORE INTO users (id, email, display_name, password_hash, role, language_pref, onboarding_completed, briefing_frequency, plan_tier, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run('usr-editorial', 'editorial@darticle.local', 'تحریریه دارتیکل', '!SYSTEM_EDITORIAL!', 'system', 'fa', 1, 'daily', 'enterprise', now);
 
-    // Seed Organizations
     const insOrg = db.prepare(
-      `INSERT INTO organizations (id, name, name_fa, org_type, domain, description_fa, website)
+      `INSERT OR IGNORE INTO organizations (id, name, name_fa, org_type, domain, description_fa, website)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
     for (const o of SEED_ORGANIZATIONS) {
       insOrg.run(o.id, o.name, o.nameFa, o.orgType, o.domain, o.descriptionFa, o.website ?? null);
     }
 
-    // Seed Communities
     const insComm = db.prepare(
-      `INSERT INTO communities (id, name, name_fa, description_fa, domain, member_person_ids_json)
+      `INSERT OR IGNORE INTO communities (id, name, name_fa, description_fa, domain, member_person_ids_json)
        VALUES (?, ?, ?, ?, ?, ?)`
     );
     for (const c of SEED_COMMUNITIES) {
       insComm.run(c.id, c.name, c.nameFa, c.descriptionFa, c.domain, JSON.stringify(c.memberPersonIds));
     }
 
-    // Seed Topics
     const insTopic = db.prepare(
-      `INSERT INTO topics (id, slug, name_en, name_fa, parent_id, domain, description_fa, related_topic_ids_json)
+      `INSERT OR IGNORE INTO topics (id, slug, name_en, name_fa, parent_id, domain, description_fa, related_topic_ids_json)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const t of SEED_TOPICS) {
       insTopic.run(t.id, t.slug, t.nameEn, t.nameFa, t.parentId, t.domain, t.descriptionFa, JSON.stringify(t.relatedTopicIds));
     }
 
-    // Seed 100+ KOL Persons
     const insPerson = db.prepare(
       `INSERT INTO persons (
-        id, slug, name, name_fa, aliases_json, title, title_fa, short_bio_fa,
+        id, slug, entity_type, name, name_fa, aliases_json, title, title_fa, short_bio_fa,
         domains_json, roles_json, strategies_json, communities_json, organizations_json,
         birth_date, nationality, net_worth_usd_billions, net_worth_provenance_json,
         career_start_year, investment_experience_years, official_website, social_accounts_json,
         verification_status, created_by_user_id, editorial_ranks_json, investment_profile_json,
-        beliefs_timeline_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        beliefs_timeline_json, source_links_json, created_at
+      ) VALUES (?, ?, 'person', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     for (const p of SEED_PERSONS) {
@@ -173,6 +298,11 @@ export function ensureSeeded(): void {
           }
         : null;
 
+      const links = [];
+      if (p.officialWebsite) links.push({ url: p.officialWebsite, sourceType: 'website', label: p.officialWebsite });
+      if (p.socialAccounts.x) links.push({ url: p.socialAccounts.x, sourceType: 'x', label: 'X' });
+      if (p.socialAccounts.youtube) links.push({ url: p.socialAccounts.youtube, sourceType: 'youtube', label: 'YouTube' });
+
       insPerson.run(
         p.id,
         p.id,
@@ -200,41 +330,43 @@ export function ensureSeeded(): void {
         JSON.stringify(p.editorialRanks),
         invProfile ? JSON.stringify(invProfile) : null,
         '[]',
+        JSON.stringify(links),
         now
       );
     }
 
-    // Seed Verified Global Relationships
-    const insRel = db.prepare(
-      `INSERT INTO relationships (
-        id, source_id, target_id, source_type, target_type, relationship_type,
-        relationship_label_fa, status, evidence_source, evidence_url,
-        start_date, end_date, confidence, notes, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    const insOrgAsEntity = db.prepare(
+      `INSERT OR IGNORE INTO persons (
+        id, slug, entity_type, name, name_fa, aliases_json, title, title_fa, short_bio_fa,
+        domains_json, roles_json, strategies_json, communities_json, organizations_json,
+        official_website, social_accounts_json, verification_status, editorial_ranks_json,
+        source_links_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', '[]', ?, '{}', 'verified', ?, ?, ?)`
     );
-    for (const r of SEED_RELATIONSHIPS) {
-      insRel.run(
-        r.id,
-        r.sourceId,
-        r.targetId,
-        r.sourceType,
-        r.targetType,
-        r.relationshipType,
-        r.relationshipLabelFa,
-        r.status,
-        r.evidenceSource,
-        r.evidenceUrl,
-        r.startDate,
-        r.endDate,
-        r.confidence,
-        r.notes,
+    for (const o of SEED_ORGANIZATIONS) {
+      const enrich = ORG_ENRICHMENTS[o.id];
+      const entityType = enrich?.entityType ?? 'organization';
+      insOrgAsEntity.run(
+        o.id,
+        o.id,
+        entityType,
+        o.name,
+        o.nameFa,
+        JSON.stringify([o.name, o.nameFa]),
+        o.orgType,
+        o.orgType,
+        o.descriptionFa,
+        JSON.stringify([o.domain]),
+        JSON.stringify([o.orgType]),
+        o.website ?? null,
+        JSON.stringify(enrich?.editorialRanks ?? { [o.domain]: 10 }),
+        o.website ? JSON.stringify([{ url: o.website, sourceType: 'website', label: o.name }]) : '[]',
         now
       );
     }
 
-    // Seed Content Items
     const insContent = db.prepare(
-      `INSERT INTO content_items (
+      `INSERT OR IGNORE INTO content_items (
         id, canonical_url, normalized_url, source_specific_id, fingerprint,
         content_type, original_title, persian_title, original_language,
         persian_summary, key_takeaways_json, terminology_json, timestamps_json,
@@ -245,12 +377,13 @@ export function ensureSeeded(): void {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     for (const c of SEED_CONTENT_ITEMS) {
+      const itemAny = c as ContentItem & { normalizedUrl?: string; fingerprint?: string };
       insContent.run(
         c.id,
         c.canonicalUrl,
-        c.normalizedUrl,
+        itemAny.normalizedUrl ?? normalizeSourceUrl(c.canonicalUrl),
         c.sourceSpecificId,
-        c.fingerprint,
+        itemAny.fingerprint ?? computeContentFingerprint(c.originalTitle, c.authorId, c.persianSummary),
         c.contentType,
         c.originalTitle,
         c.persianTitle,
@@ -258,7 +391,7 @@ export function ensureSeeded(): void {
         c.persianSummary,
         JSON.stringify(c.keyTakeaways),
         JSON.stringify(c.terminology),
-        JSON.stringify(c.timestamps),
+        JSON.stringify(c.timestamps ?? []),
         c.publishedAt,
         c.ingestedAt,
         c.authorId,
@@ -275,9 +408,8 @@ export function ensureSeeded(): void {
       );
     }
 
-    // Seed Topic Positions
     const insPos = db.prepare(
-      `INSERT INTO topic_positions (
+      `INSERT OR IGNORE INTO topic_positions (
         id, topic_id, person_id, stance, summary_fa, evidence_quote,
         source_title, source_url, published_at, is_direct_statement, confidence
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -298,34 +430,8 @@ export function ensureSeeded(): void {
       );
     }
 
-    // Seed Collections
-    const insCol = db.prepare(
-      `INSERT INTO collections (
-        id, owner_id, name, description, cover_image, is_public,
-        tags_json, person_ids_json, topic_ids_json, cloned_from_id,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    for (const col of SEED_COLLECTIONS) {
-      insCol.run(
-        col.id,
-        col.ownerId,
-        col.name,
-        col.description,
-        col.coverImage,
-        col.isPublic ? 1 : 0,
-        JSON.stringify(col.tags),
-        JSON.stringify(col.personIds),
-        JSON.stringify(col.topicIds),
-        null,
-        now,
-        now
-      );
-    }
-
-    // Seed Sources
     const insSource = db.prepare(
-      `INSERT INTO sources (
+      `INSERT OR IGNORE INTO sources (
         id, name, source_type, url, person_id, status, poll_interval_hours,
         activation_watermark_date, last_polled_at, next_poll_at,
         discovered_count, success_rate, last_error
@@ -349,9 +455,8 @@ export function ensureSeeded(): void {
       );
     }
 
-    // Seed Ranking Configs
     const insRank = db.prepare(
-      `INSERT INTO ranking_configs (
+      `INSERT OR IGNORE INTO ranking_configs (
         id, domain, topic_relevance_weight, personal_priority_weight,
         editorial_priority_weight, content_quality_weight, recency_weight, interest_match_weight
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -369,11 +474,10 @@ export function ensureSeeded(): void {
       );
     }
 
-    // Seed Default AI & Platform Settings
     const defaultAiConfig = {
       provider: 'Google Gemini',
       model: 'gemini-4-hydrogen',
-      promptVersion: 'darticle-fa-v1.2',
+      promptVersion: 'darticle-fa-v2.0',
       outputLanguage: 'fa',
       maxSummarySentences: 3,
       autoPublishConfidenceThreshold: 0.80,
@@ -381,11 +485,11 @@ export function ensureSeeded(): void {
       systemPromptTemplate:
         'شما سردبیر هوش مصنوعی دارتیکل هستید. متن اصلی را تحلیل کرده و خلاصه‌ای موجز در ۲ تا ۴ جمله فارسی روان، حداکثر ۳ نکته کلیدی و اصطلاحات تخصصی ضروری استخراج کنید. هرگز نقل‌قول نسازید و اسامی خاص را دستکاری نکنید.',
     };
-    db.prepare(`INSERT INTO system_settings (key, value_json) VALUES (?, ?)`).run(
+    db.prepare(`INSERT OR IGNORE INTO system_settings (key, value_json) VALUES (?, ?)`).run(
       'ai_config',
       JSON.stringify(defaultAiConfig)
     );
-    db.prepare(`INSERT INTO system_settings (key, value_json) VALUES (?, ?)`).run(
+    db.prepare(`INSERT OR IGNORE INTO system_settings (key, value_json) VALUES (?, ?)`).run(
       'launch_watermark',
       JSON.stringify({ isoDate: LAUNCH_WATERMARK_ISO })
     );
@@ -395,4 +499,6 @@ export function ensureSeeded(): void {
     db.exec('ROLLBACK');
     throw err;
   }
+
+  ensureV2Sync();
 }

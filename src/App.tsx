@@ -1,660 +1,538 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Bell,
-  Bookmark,
   Compass,
-  GitCompare,
+  Globe,
+  Hash,
+  Home,
   Layers,
+  Menu,
   Moon,
+  Plus,
   Search,
-  Settings,
   Sun,
-  Users,
+  User,
+  X,
 } from 'lucide-react';
-import { apiFetch, setMemoryUserToken } from './api/client';
-import type {
-  CollectionItem,
-  ContentItem,
-  DomainSlug,
-  Person,
-  Topic,
-  UserUniverseList,
-} from './types/darticle';
+import {
+  apiFetch,
+  setMemoryUserToken,
+  StaticBackendUnavailableError,
+} from './api/client';
+import type { UserProfile } from './types/darticle';
+import { HomeView } from './components/HomeView';
 import { ExploreView } from './components/ExploreView';
-import { PeopleDirectoryView } from './components/PeopleDirectoryView';
-import { PersonProfileView } from './components/PersonProfileView';
-import { MyUniverseView } from './components/MyUniverseView';
+import { MyWorldView } from './components/MyWorldView';
 import { NetworkView } from './components/NetworkView';
 import { TopicsView } from './components/TopicsView';
-import { RankingsCompareView } from './components/RankingsCompareView';
-import { CollectionsView } from './components/CollectionsView';
-import { BriefingsAlertsView } from './components/BriefingsAlertsView';
-import { MyActivityView } from './components/MyActivityView';
+import { UserProfileView } from './components/UserProfileView';
+import { PublicUserProfileView } from './components/PublicUserProfileView';
+import { EntityProfileView } from './components/EntityProfileView';
 import { AdminPanelView } from './components/AdminPanelView';
 import { SearchModal } from './components/SearchModal';
 import { AuthOnboardingModal } from './components/AuthOnboardingModal';
+import { AddEntityModal } from './components/AddEntityModal';
 
-type AppView =
-  | 'explore'
-  | 'people'
-  | 'person_profile'
-  | 'universe'
-  | 'network'
-  | 'topics'
-  | 'collections'
-  | 'rankings'
-  | 'briefings'
-  | 'activity'
-  | 'admin';
+type PrimaryTab = 'home' | 'explore' | 'my_world' | 'network' | 'topics' | 'profile';
 
-interface CurrentUser {
-  id: string;
-  email: string;
-  displayName: string;
-  interests: string[];
-  onboardingCompleted: boolean;
-}
+const PRIMARY_NAV: Array<{ id: PrimaryTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'home', label: 'خانه', icon: Home },
+  { id: 'explore', label: 'کاوش', icon: Compass },
+  { id: 'my_world', label: 'جهان من', icon: Layers },
+  { id: 'network', label: 'شبکه دانش', icon: Globe },
+  { id: 'topics', label: 'موضوعات', icon: Hash },
+  { id: 'profile', label: 'پروفایل کاربری', icon: User },
+];
 
-export default function App() {
-  const [view, setView] = useState<AppView>('explore');
-  const [profileReturnView, setProfileReturnView] = useState<AppView>('people');
-  const [selectedPersonId, setSelectedPersonId] = useState<string>('warren-buffett');
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>('ai-agents');
-  const [compareIds, setCompareIds] = useState<string[]>(['warren-buffett', 'howard-marks']);
-
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
+export function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
-      return document.documentElement.classList.contains('dark');
+      return localStorage.getItem('darticle_theme') === 'dark' ? 'dark' : 'light';
     } catch {
-      return false;
+      return 'light';
     }
   });
 
-  const [user, setUser] = useState<CurrentUser | null>(null);
+  const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
+  const [publicUsername, setPublicUsername] = useState<string | null>(null);
+  const [networkInitialMode, setNetworkInitialMode] = useState<'global' | 'personal'>('global');
+  const [networkInitialPersonalId, setNetworkInitialPersonalId] = useState<string | null>(null);
+  const [isAdminRoute, setIsAdminRoute] = useState(false);
+
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [backendOfflineMsg, setBackendOfflineMsg] = useState<string | null>(null);
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [addEntityModalOpen, setAddEntityModalOpen] = useState(false);
 
-  // Core data states
-  const [feedItems, setFeedItems] = useState<ContentItem[]>([]);
-  const [feedLoading, setFeedLoading] = useState(true);
-  const [feedTab, setFeedTab] = useState<'for_you' | 'latest' | 'most_liked'>('for_you');
-  const [domainFilter, setDomainFilter] = useState('all');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [dateFilter, setDateFilter] = useState('all');
-  const [topicFilter, setTopicFilter] = useState('all');
-
-  const [people, setPeople] = useState<Person[]>([]);
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [collections, setCollections] = useState<CollectionItem[]>([]);
-  const [universes, setUniverses] = useState<UserUniverseList[]>([]);
-
-  function toggleTheme() {
-    const next = !darkMode;
-    setDarkMode(next);
-    document.documentElement.classList.toggle('dark', next);
+  // Sync theme to <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
     try {
-      localStorage.setItem('darticle_theme', next ? 'dark' : 'light');
+      localStorage.setItem('darticle_theme', theme);
     } catch {
       // ignore
     }
-  }
+  }, [theme]);
 
-  async function loadUserAndPersonalState() {
-    const me = await apiFetch<{ user: CurrentUser | null }>('/api/v1/auth/me');
-    setUser(me.user);
-    if (me.user) {
-      const uni = await apiFetch<{ lists: UserUniverseList[] }>('/api/v1/universes');
-      setUniverses(uni.lists);
-    } else {
-      setUniverses([]);
-    }
-  }
-
-  async function loadDirectoryAndMeta() {
-    const [pRes, tRes, cRes] = await Promise.all([
-      apiFetch<{ items: Person[] }>('/api/v1/people?limit=150'),
-      apiFetch<{ items: Topic[] }>('/api/v1/topics'),
-      apiFetch<{ items: CollectionItem[] }>('/api/v1/collections'),
-    ]);
-    setPeople(pRes.items);
-    setTopics(tRes.items);
-    setCollections(cRes.items);
-  }
-
-  async function loadExploreFeed() {
-    setFeedLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.set('tab', feedTab);
-      if (domainFilter !== 'all') params.set('domain', domainFilter);
-      if (typeFilter !== 'all') params.set('contentType', typeFilter);
-      if (dateFilter !== 'all') params.set('dateRange', dateFilter);
-      if (topicFilter !== 'all') params.set('topicId', topicFilter);
-      const res = await apiFetch<{ items: ContentItem[] }>(`/api/v1/content?${params.toString()}`);
-      setFeedItems(res.items);
-    } finally {
-      setFeedLoading(false);
-    }
-  }
-
+  // Initial URL + SPA fallback path parsing
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const viewParam = urlParams.get('view') as AppView | null;
-    if (viewParam) setView(viewParam);
+    let savedSpaPath = '';
+    try {
+      savedSpaPath = sessionStorage.getItem('spa_path') || '';
+      if (savedSpaPath) sessionStorage.removeItem('spa_path');
+    } catch {
+      // ignore
+    }
 
-    loadUserAndPersonalState();
-    loadDirectoryAndMeta();
+    const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash;
+    const pathToInspect = savedSpaPath || window.location.pathname;
+
+    if (params.get('view') === 'admin' || hash === '#admin') {
+      setIsAdminRoute(true);
+      return;
+    }
+
+    const atMatch = pathToInspect.match(/\/@([A-Za-z0-9]{3,15})/);
+    const qUser = params.get('u');
+    if (atMatch?.[1]) {
+      setPublicUsername(atMatch[1]);
+    } else if (qUser) {
+      setPublicUsername(qUser);
+    }
+
+    const qEntity = params.get('entity');
+    if (qEntity) {
+      setSelectedEntityId(qEntity);
+    }
+    const qTopic = params.get('topic');
+    if (qTopic) {
+      setSelectedTopicId(qTopic);
+      setActiveTab('topics');
+    }
+
+    const qTab = params.get('tab') as PrimaryTab | null;
+    if (qTab && PRIMARY_NAV.some((n) => n.id === qTab)) {
+      setActiveTab(qTab);
+    } else if (params.get('autostart') === '1') {
+      setActiveTab('explore');
+    }
   }, []);
 
-  useEffect(() => {
-    loadExploreFeed();
-  }, [feedTab, domainFilter, typeFilter, dateFilter, topicFilter, user?.id]);
+  // Load current session user (or gracefully display StaticBackendUnavailableError)
+  const refreshSession = async () => {
+    setAuthLoading(true);
+    try {
+      const res = await apiFetch<{ user: UserProfile | null }>('/api/v1/auth/me');
+      setUser(res.user);
+      setBackendOfflineMsg(null);
+    } catch (err) {
+      if (err instanceof StaticBackendUnavailableError) {
+        setBackendOfflineMsg(err.message);
+      }
+      setUser(null);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
-  // Keyboard shortcut Cmd/Ctrl+K for search
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
+    void refreshSession();
+  }, []);
+
+  // Keyboard shortcut Ctrl/Cmd + K for unified search
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchOpen((v) => !v);
+        setSearchOpen(true);
       }
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  async function ensureAuthedAction(fn: () => Promise<void>) {
+  const navigateTab = (tab: PrimaryTab) => {
+    setSelectedEntityId(null);
+    setPublicUsername(null);
+    setIsAdminRoute(false);
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+    if (tab === 'network') {
+      setNetworkInitialMode('global');
+      setNetworkInitialPersonalId(null);
+    }
+  };
+
+  const openEntity = (entityId: string) => {
+    setPublicUsername(null);
+    setIsAdminRoute(false);
+    setSelectedEntityId(entityId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openTopic = (topicId: string) => {
+    setSelectedEntityId(null);
+    setPublicUsername(null);
+    setIsAdminRoute(false);
+    setSelectedTopicId(topicId);
+    setActiveTab('topics');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const requireAuthOrRun = async (fn: () => Promise<void>) => {
     if (!user) {
       setAuthModalOpen(true);
       return;
     }
     await fn();
-  }
+  };
 
-  async function handleToggleLike(contentId: string) {
-    await ensureAuthedAction(async () => {
-      const res = await apiFetch<{ liked: boolean; likeCount: number }>(`/api/v1/content/${contentId}/like`, {
-        method: 'POST',
-      });
-      setFeedItems((prev) =>
-        prev.map((item) =>
-          item.id === contentId ? { ...item, userLiked: res.liked, likeCount: res.likeCount } : item
-        )
-      );
+  const handleToggleFollowEntity = async (entityId: string) => {
+    await requireAuthOrRun(async () => {
+      await apiFetch(`/api/v1/follows/entities/${encodeURIComponent(entityId)}`, { method: 'POST' });
     });
-  }
+  };
 
-  async function handleToggleSave(contentId: string) {
-    await ensureAuthedAction(async () => {
-      const res = await apiFetch<{ saved: boolean }>(`/api/v1/content/${contentId}/save`, {
-        method: 'POST',
-      });
-      setFeedItems((prev) =>
-        prev.map((item) => (item.id === contentId ? { ...item, userSaved: res.saved } : item))
-      );
+  const handleToggleFollowTopic = async (topicId: string) => {
+    await requireAuthOrRun(async () => {
+      await apiFetch(`/api/v1/follows/topics/${encodeURIComponent(topicId)}`, { method: 'POST' });
     });
-  }
+  };
 
-  async function handleFeedback(contentId: string, feedbackType: 'not_interested' | 'hidden') {
-    await ensureAuthedAction(async () => {
-      await apiFetch(`/api/v1/content/${contentId}/feedback`, {
-        method: 'POST',
-        body: JSON.stringify({ feedbackType }),
-      });
-      await loadExploreFeed();
+  const handleLike = async (contentId: string) => {
+    await requireAuthOrRun(async () => {
+      await apiFetch(`/api/v1/content/${encodeURIComponent(contentId)}/like`, { method: 'POST' });
     });
-  }
+  };
 
-  async function handleHidePerson(personId: string) {
-    await ensureAuthedAction(async () => {
-      await apiFetch(`/api/v1/content/hidden/person/${personId}`, {
-        method: 'POST',
-        body: JSON.stringify({ hidden: true }),
-      });
-      await loadExploreFeed();
+  const handleSave = async (contentId: string) => {
+    await requireAuthOrRun(async () => {
+      await apiFetch(`/api/v1/content/${encodeURIComponent(contentId)}/save`, { method: 'POST' });
     });
-  }
+  };
 
-  function handleOpenOriginal(contentId: string) {
+  const handleOpenSource = (contentId: string, url: string) => {
     if (user) {
-      apiFetch(`/api/v1/content/${contentId}/view`, { method: 'POST' }).catch(() => {});
+      void apiFetch('/api/v1/events/interaction', {
+        method: 'POST',
+        body: JSON.stringify({ eventType: 'open_source', targetType: 'content', targetId: contentId }),
+      }).catch(() => {});
     }
-  }
+    if (url && /^https?:\/\//i.test(url)) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
 
-  function openPerson(personId: string, returnTo?: AppView) {
-    setProfileReturnView(returnTo ?? (view === 'person_profile' ? profileReturnView : view === 'network' ? 'network' : 'people'));
-    setSelectedPersonId(personId);
-    setView('person_profile');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/api/v1/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    setMemoryUserToken(null);
+    setUser(null);
+  };
 
-  function openTopic(topicId: string) {
-    setSelectedTopicId(topicId);
-    setView('topics');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Strictly isolated Super Admin view — invisible from normal user nav
+  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[#F9F7F3] dark:bg-[#0B0F17] text-stone-900 dark:text-slate-100">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+          <AdminPanelView
+            onExitAdmin={() => {
+              setIsAdminRoute(false);
+              const url = new URL(window.location.href);
+              url.searchParams.delete('view');
+              url.hash = '';
+              window.history.replaceState({}, '', url.toString());
+            }}
+          />
+        </main>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen min-w-0 flex flex-col bg-[#F9F7F3] dark:bg-[#0B0F17] text-[#18181B] dark:text-[#F3F4F6]">
-      {/* Strict 3-Zone Top Navigation Contract */}
-      <header className="sticky top-0 z-40 bg-[#F9F7F3]/95 dark:bg-[#0B0F17]/95 backdrop-blur-sm border-b border-[#E5E0D8] dark:border-[#1F2937]">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-3 md:gap-8">
-          {/* Zone 1: Single-element Brand Wordmark */}
-          <button
-            type="button"
-            onClick={() => setView('explore')}
-            className="text-xl font-bold tracking-tight text-[#18181B] dark:text-[#F3F4F6] whitespace-nowrap shrink-0"
-          >
-            دارتیکل
-          </button>
+    <div className="min-h-screen flex flex-col bg-[#F9F7F3] dark:bg-[#0B0F17] text-stone-900 dark:text-slate-100 overflow-x-hidden">
+      {/* Top Editorial Header — Strictly 6 Primary Routes */}
+      <header className="sticky top-0 z-40 border-b border-stone-200 dark:border-slate-800 bg-[#F9F7F3]/95 dark:bg-[#0B0F17]/95 backdrop-blur-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="منوی ناوبری"
+              className="lg:hidden p-2 rounded-lg border border-stone-200 dark:border-slate-800 text-stone-700 dark:text-slate-200"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
 
-          {/* Zone 2: 5 concise single-line primary navigation links */}
-          <nav aria-label="ناوبری اصلی" className="hidden md:flex items-center gap-6 text-sm font-medium">
-            {[
-              { id: 'explore', label: 'کاوش' },
-              { id: 'people', label: 'متفکران' },
-              { id: 'universe', label: 'جهان من' },
-              { id: 'network', label: 'شبکه دانش' },
-              { id: 'topics', label: 'موضوعات' },
-            ].map((nav) => (
-              <button
-                key={nav.id}
-                type="button"
-                onClick={() => setView(nav.id as AppView)}
-                className={`whitespace-nowrap shrink-0 py-1 transition-colors border-b-2 ${
-                  view === nav.id
-                    ? 'border-blue-700 dark:border-blue-400 text-[#18181B] dark:text-[#F3F4F6]'
-                    : 'border-transparent text-[#57534E] dark:text-[#9CA3AF] hover:text-[#18181B] dark:hover:text-[#F3F4F6]'
-                }`}
-              >
-                {nav.label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Zone 3: 1 primary action */}
-          <div className="min-w-0 shrink-0">
-            {user ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await apiFetch('/api/v1/auth/logout', { method: 'POST' });
-                  setMemoryUserToken(null);
-                  setUser(null);
-                  setUniverses([]);
-                }}
-                className="px-3 sm:px-4 py-1.5 text-xs font-medium rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#111827] whitespace-nowrap max-w-[165px] sm:max-w-none truncate block"
-              >
-                {user.displayName} · خروج
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
-              >
-                ورود / شروع
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => navigateTab('home')}
+              className="flex items-center gap-2.5 text-right shrink-0"
+            >
+              <span className="w-8 h-8 rounded-lg bg-stone-900 dark:bg-blue-700 text-white flex items-center justify-center font-editorial-latin text-sm font-semibold">
+                D
+              </span>
+              <span className="leading-tight">
+                <span className="block text-base font-bold text-stone-900 dark:text-slate-50">دارتیکل</span>
+                <span className="hidden sm:block text-[10px] text-stone-500 dark:text-slate-400">
+                  هوش دانش و شبکه متفکران
+                </span>
+              </span>
+            </button>
           </div>
-        </div>
-      </header>
 
-      {/* Secondary Workspace Utility Ribbon */}
-      <div className="border-b border-[#E5E0D8]/80 dark:border-[#1F2937] bg-[#F1EDE5]/60 dark:bg-[#111827]/70">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 py-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-4 text-xs min-w-0 flex-1 overflow-x-auto pb-0.5">
-            {/* Mobile primary links */}
-            <div className="flex md:hidden items-center gap-3">
-              {[
-                { id: 'explore', label: 'کاوش' },
-                { id: 'people', label: 'متفکران' },
-                { id: 'universe', label: 'جهان من' },
-                { id: 'network', label: 'شبکه' },
-                { id: 'topics', label: 'موضوعات' },
-              ].map((nav) => (
+          {/* Primary 6-Route Desktop Navigation */}
+          <nav aria-label="ناوبری اصلی" className="hidden lg:flex items-center gap-1">
+            {PRIMARY_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = !selectedEntityId && !publicUsername && activeTab === item.id;
+              return (
                 <button
-                  key={nav.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => setView(nav.id as AppView)}
-                  className={`whitespace-nowrap shrink-0 ${
-                    view === nav.id ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-[#57534E] dark:text-[#9CA3AF]'
+                  onClick={() => navigateTab(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'bg-stone-900 text-white dark:bg-blue-700 dark:text-white'
+                      : 'text-stone-700 dark:text-slate-300 hover:bg-stone-200/70 dark:hover:bg-slate-800'
                   }`}
                 >
-                  {nav.label}
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
                 </button>
-              ))}
-              <span aria-hidden="true" className="text-[#D6CEBE] dark:text-[#374151]">|</span>
-            </div>
+              );
+            })}
+          </nav>
 
-            <button
-              type="button"
-              onClick={() => setView('collections')}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                view === 'collections' ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-[#57534E] dark:text-[#9CA3AF] hover:text-[#18181B]'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>مجموعه‌ها</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setView('rankings')}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                view === 'rankings' ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-[#57534E] dark:text-[#9CA3AF] hover:text-[#18181B]'
-              }`}
-            >
-              <GitCompare className="w-3.5 h-3.5" />
-              <span>ثروت و مقایسه</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setView('briefings')}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                view === 'briefings' ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-[#57534E] dark:text-[#9CA3AF] hover:text-[#18181B]'
-              }`}
-            >
-              <Bell className="w-3.5 h-3.5" />
-              <span>گزارش و هشدارها</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setView('activity')}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                view === 'activity' ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-[#57534E] dark:text-[#9CA3AF] hover:text-[#18181B]'
-              }`}
-            >
-              <Bookmark className="w-3.5 h-3.5" />
-              <span>فعالیت من</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setView('admin')}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                view === 'admin' ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-[#57534E] dark:text-[#9CA3AF] hover:text-[#18181B]'
-              }`}
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span>پنل مدیریت</span>
-            </button>
-          </div>
-
+          {/* Header Utility Controls */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              aria-label="باز کردن جستجوی یکپارچه"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#0B0F17] text-xs text-[#57534E] dark:text-[#D1D5DB] whitespace-nowrap shrink-0"
+              aria-label="جستجو در دارتیکل"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-stone-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-stone-600 dark:text-slate-300 hover:border-stone-400"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>جستجو</span>
+              <span className="hidden sm:inline">جستجو</span>
             </button>
 
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label={darkMode ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
-              className="p-1.5 rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-white dark:bg-[#0B0F17] text-[#57534E] dark:text-[#D1D5DB]"
+              onClick={() => {
+                if (!user) {
+                  setAuthModalOpen(true);
+                } else {
+                  setAddEntityModalOpen(true);
+                }
+              }}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-stone-200 dark:border-slate-700 text-xs font-medium hover:bg-white dark:hover:bg-slate-800"
             >
-              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <Plus className="w-3.5 h-3.5" />
+              <span>افزودن موجودیت</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="تغییر تم روشن یا تیره"
+              className="p-2 rounded-lg border border-stone-200 dark:border-slate-700 text-stone-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {!authLoading && !user && (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-white text-xs font-medium whitespace-nowrap"
+              >
+                ورود
+              </button>
+            )}
           </div>
         </div>
-      </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-stone-200 dark:border-slate-800 px-4 py-3 space-y-1 bg-white dark:bg-[#111827]">
+            {PRIMARY_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = !selectedEntityId && !publicUsername && activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTab(item.id)}
+                  className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium ${
+                    isActive
+                      ? 'bg-stone-900 text-white dark:bg-blue-700'
+                      : 'text-stone-700 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                if (!user) setAuthModalOpen(true);
+                else setAddEntityModalOpen(true);
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-blue-800 dark:text-blue-400"
+            >
+              <Plus className="w-4 h-4" />
+              <span>افزودن موجودیت جدید</span>
+            </button>
+          </div>
+        )}
+      </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-4 md:px-6 py-6 md:py-8">
-        {view === 'explore' && (
-          <ExploreView
-            items={feedItems}
-            loading={feedLoading}
-            tab={feedTab}
-            domainFilter={domainFilter}
-            typeFilter={typeFilter}
-            dateFilter={dateFilter}
-            topicFilter={topicFilter}
-            topics={topics}
-            newKols={people.slice(0, 6)}
-            collections={collections}
-            onChangeTab={setFeedTab}
-            onChangeDomain={setDomainFilter}
-            onChangeType={setTypeFilter}
-            onChangeDate={setDateFilter}
-            onChangeTopic={setTopicFilter}
-            onSelectPerson={openPerson}
-            onSelectTopic={openTopic}
-            onSelectCollection={() => setView('collections')}
-            onToggleLike={handleToggleLike}
-            onToggleSave={handleToggleSave}
-            onFeedback={handleFeedback}
-            onHidePerson={handleHidePerson}
-            onOpenOriginal={handleOpenOriginal}
-          />
-        )}
-
-        {view === 'people' && (
-          <PeopleDirectoryView
-            people={people}
-            onSelectPerson={openPerson}
-            onCreateUnverified={async (payload) => {
-              await ensureAuthedAction(async () => {
-                await apiFetch('/api/v1/people', {
-                  method: 'POST',
-                  body: JSON.stringify(payload),
-                });
-                await loadDirectoryAndMeta();
-              });
-            }}
-          />
-        )}
-
-        {view === 'person_profile' && (
-          <PersonProfileView
-            personId={selectedPersonId}
-            backLabel={profileReturnView === 'network' ? 'بازگشت به گراف دانش' : 'بازگشت به فهرست'}
-            onBack={() => setView(profileReturnView === 'network' ? 'network' : 'people')}
-            onSelectPerson={(pid) => openPerson(pid)}
-            onSelectTopic={openTopic}
-            onCompareWith={(pid) => {
-              const other = pid === 'warren-buffett' ? 'howard-marks' : 'warren-buffett';
-              setCompareIds([pid, other]);
-              setView('rankings');
-            }}
-            onAddToUniverse={async (pid) => {
-              await ensureAuthedAction(async () => {
-                const targetList = universes[0];
-                if (!targetList) return;
-                if (!targetList.items.some((i) => i.personId === pid)) {
-                  const next = [
-                    ...targetList.items,
-                    { personId: pid, rankOrder: targetList.items.length + 1, personalTags: [] },
-                  ];
-                  await apiFetch(`/api/v1/universes/${targetList.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ items: next }),
-                  });
-                  await loadUserAndPersonalState();
-                }
-                setView('universe');
-              });
-            }}
-            onToggleLike={handleToggleLike}
-            onToggleSave={handleToggleSave}
-            onFeedback={handleFeedback}
-            onHidePerson={handleHidePerson}
-          />
-        )}
-
-        {view === 'universe' && (
-          <MyUniverseView
-            lists={universes}
-            allPeople={people}
-            isAuthed={Boolean(user)}
-            onRequireAuth={() => setAuthModalOpen(true)}
-            onSelectPerson={(pid) => openPerson(pid)}
-            onCreateList={async (name, domain) => {
-              await apiFetch('/api/v1/universes', {
-                method: 'POST',
-                body: JSON.stringify({ name, domain }),
-              });
-              await loadUserAndPersonalState();
-            }}
-            onDeleteList={async (listId) => {
-              await apiFetch(`/api/v1/universes/${listId}`, { method: 'DELETE' });
-              await loadUserAndPersonalState();
-            }}
-            onReorderItem={async (listId, personId, targetIndex) => {
-              await apiFetch(`/api/v1/universes/${listId}/reorder`, {
-                method: 'POST',
-                body: JSON.stringify({ personId, targetIndex }),
-              });
-              await loadUserAndPersonalState();
-            }}
-            onUpdateListItems={async (listId, items, opts) => {
-              await apiFetch(`/api/v1/universes/${listId}`, {
-                method: 'PUT',
-                body: JSON.stringify({ items, ...opts }),
-              });
-              await loadUserAndPersonalState();
-            }}
-          />
-        )}
-
-        {(view === 'network' || (view === 'person_profile' && profileReturnView === 'network')) && (
-          <div className={view === 'network' ? '' : 'hidden'}>
-            <NetworkView
-              allPeople={people}
-              isAuthed={Boolean(user)}
-              onRequireAuth={() => setAuthModalOpen(true)}
-              onSelectPerson={(pid) => openPerson(pid, 'network')}
-            />
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {backendOfflineMsg && (
+          <div className="mb-6 p-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
+            {backendOfflineMsg}
           </div>
         )}
 
-        {view === 'topics' && (
+        {publicUsername ? (
+          <PublicUserProfileView
+            username={publicUsername}
+            onBack={() => setPublicUsername(null)}
+            onSelectEntity={openEntity}
+            onSelectTopic={openTopic}
+          />
+        ) : selectedEntityId ? (
+          <EntityProfileView
+            entityId={selectedEntityId}
+            user={user}
+            onBack={() => setSelectedEntityId(null)}
+            onSelectEntity={openEntity}
+            onSelectTopic={openTopic}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onToggleFollowEntity={handleToggleFollowEntity}
+            onLike={handleLike}
+            onSave={handleSave}
+            onOpenSource={handleOpenSource}
+          />
+        ) : activeTab === 'home' ? (
+          <HomeView
+            user={user}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onNavigate={(t) => navigateTab(t)}
+            onSelectEntity={openEntity}
+            onSelectTopic={openTopic}
+            onToggleFollowEntity={handleToggleFollowEntity}
+            onLike={handleLike}
+            onSave={handleSave}
+            onOpenSource={handleOpenSource}
+          />
+        ) : activeTab === 'explore' ? (
+          <ExploreView
+            user={user}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onSelectEntity={openEntity}
+            onSelectTopic={openTopic}
+            onToggleFollowEntity={handleToggleFollowEntity}
+            onToggleFollowTopic={handleToggleFollowTopic}
+            onLike={handleLike}
+            onSave={handleSave}
+            onOpenSource={handleOpenSource}
+          />
+        ) : activeTab === 'my_world' ? (
+          <MyWorldView
+            user={user}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenAddEntity={() => setAddEntityModalOpen(true)}
+            onSelectEntity={openEntity}
+            onSelectTopic={openTopic}
+            onOpenPrivateNetwork={(netId) => {
+              setNetworkInitialMode('personal');
+              setNetworkInitialPersonalId(netId);
+              setActiveTab('network');
+            }}
+            onToggleFollowEntity={handleToggleFollowEntity}
+            onToggleFollowTopic={handleToggleFollowTopic}
+          />
+        ) : activeTab === 'network' ? (
+          <NetworkView
+            user={user}
+            initialMode={networkInitialMode}
+            initialPersonalNetworkId={networkInitialPersonalId}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onSelectEntity={openEntity}
+          />
+        ) : activeTab === 'topics' ? (
           <TopicsView
-            topics={topics}
+            user={user}
             selectedTopicId={selectedTopicId}
-            onSelectTopicId={setSelectedTopicId}
-            onSelectPerson={openPerson}
-            onToggleLike={handleToggleLike}
-            onToggleSave={handleToggleSave}
-            onFeedback={handleFeedback}
-            onHidePerson={handleHidePerson}
+            onSelectTopic={setSelectedTopicId}
+            onSelectEntity={openEntity}
+            onToggleFollowTopic={handleToggleFollowTopic}
+            onToggleFollowEntity={handleToggleFollowEntity}
+            onLike={handleLike}
+            onSave={handleSave}
+            onOpenSource={handleOpenSource}
+            onOpenAuth={() => setAuthModalOpen(true)}
           />
-        )}
-
-        {view === 'rankings' && (
-          <RankingsCompareView
-            people={people}
-            initialCompareIds={compareIds}
-            onSelectPerson={openPerson}
-          />
-        )}
-
-        {view === 'collections' && (
-          <CollectionsView
-            collections={collections}
-            allPeople={people}
-            isAuthed={Boolean(user)}
-            onRequireAuth={() => setAuthModalOpen(true)}
-            onSelectPerson={openPerson}
-            onCreateCollection={async (payload) => {
-              await apiFetch('/api/v1/collections', {
-                method: 'POST',
-                body: JSON.stringify(payload),
-              });
-              await loadDirectoryAndMeta();
-            }}
-            onFollowCollection={async (cid) => {
-              await apiFetch(`/api/v1/collections/${cid}/follow`, { method: 'POST' });
-              await loadDirectoryAndMeta();
-            }}
-            onCloneCollection={async (cid) => {
-              await apiFetch(`/api/v1/collections/${cid}/clone`, { method: 'POST' });
-              await loadDirectoryAndMeta();
-            }}
-          />
-        )}
-
-        {view === 'briefings' && (
-          <BriefingsAlertsView
-            allPeople={people}
-            topics={topics}
-            isAuthed={Boolean(user)}
-            onRequireAuth={() => setAuthModalOpen(true)}
-            onSelectPerson={openPerson}
+        ) : (
+          <UserProfileView
+            user={user}
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onLogout={handleLogout}
+            onUserUpdated={(u) => setUser(u)}
+            onSelectEntity={openEntity}
             onSelectTopic={openTopic}
-            onToggleLike={handleToggleLike}
-            onToggleSave={handleToggleSave}
-            onFeedback={handleFeedback}
-            onHidePerson={handleHidePerson}
-          />
-        )}
-
-        {view === 'activity' && (
-          <MyActivityView
-            isAuthed={Boolean(user)}
-            onRequireAuth={() => setAuthModalOpen(true)}
-            onSelectPerson={openPerson}
-            onSelectTopic={openTopic}
-            onToggleLike={handleToggleLike}
-            onToggleSave={handleToggleSave}
-            onFeedback={handleFeedback}
-            onHidePerson={handleHidePerson}
-          />
-        )}
-
-        {view === 'admin' && (
-          <AdminPanelView
-            people={people}
-            onDataChanged={async () => {
-              await loadDirectoryAndMeta();
-              await loadExploreFeed();
-            }}
+            onOpenPublicProfile={(uname) => setPublicUsername(uname)}
+            onToggleFollowEntity={handleToggleFollowEntity}
+            onLike={handleLike}
+            onSave={handleSave}
+            onOpenSource={handleOpenSource}
           />
         )}
       </main>
 
-      {/* Quiet Editorial Footer */}
-      <footer className="border-t border-[#E5E0D8] dark:border-[#1F2937] py-6 text-xs text-[#57534E] dark:text-[#9CA3AF]">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="font-bold text-[#18181B] dark:text-[#F3F4F6]">دارتیکل</span>
-            <span>پلتفرم هوش دانش و تحلیل متفکران</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => setView('people')} className="hover:underline inline-flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" />
-              <span>فهرست متفکران</span>
-            </button>
-            <button type="button" onClick={() => setView('explore')} className="hover:underline inline-flex items-center gap-1">
-              <Compass className="w-3.5 h-3.5" />
-              <span>صفحه کاوش</span>
-            </button>
-          </div>
-        </div>
-      </footer>
-
+      {/* Modals */}
       <SearchModal
-        open={searchOpen}
+        isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
-        onSelectPerson={openPerson}
+        onSelectEntity={openEntity}
         onSelectTopic={openTopic}
-        onOpenCollections={() => setView('collections')}
       />
-
       <AuthOnboardingModal
-        open={authModalOpen}
+        isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        onAuthenticated={async () => {
-          await loadUserAndPersonalState();
-          await loadExploreFeed();
+        onAuthenticated={(u, tok) => {
+          setMemoryUserToken(tok);
+          setUser(u);
         }}
+      />
+      <AddEntityModal
+        isOpen={addEntityModalOpen}
+        onClose={() => setAddEntityModalOpen(false)}
+        onCreated={(ent) => openEntity(ent.id)}
       />
     </div>
   );
 }
+
+export default App;

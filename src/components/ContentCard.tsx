@@ -1,238 +1,155 @@
-import { useState } from 'react';
-import {
-  Bookmark,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  EyeOff,
-  Heart,
-  ThumbsDown,
-  UserX,
-} from 'lucide-react';
-import type { ContentItem, DomainSlug } from '../types/darticle';
-
-const DOMAIN_LABELS: Record<DomainSlug, string> = {
-  ai: 'هوش مصنوعی',
-  finance: 'بازارهای مالی',
-  startups: 'استارتاپ‌ها',
-  technology: 'فناوری',
-};
-
-const TYPE_LABELS: Record<string, string> = {
-  article: 'مقاله',
-  interview: 'مصاحبه',
-  tweet: 'توییت',
-  thread: 'رشته‌توییت',
-  podcast: 'پادکست',
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  author: 'نویسنده',
-  co_author: 'هم‌نویسنده',
-  interview_guest: 'مهمان مصاحبه',
-  interview_host: 'میزبان',
-  publisher: 'ناشر',
-};
-
-export function formatPersianDate(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date(iso));
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
+import React from 'react';
+import { Bookmark, ExternalLink, Heart, Sparkles, UserCheck, UserPlus } from 'lucide-react';
+import type { ContentItem } from '../types/darticle';
+import { formatContentTypeFa, formatDateFa, formatDomainFa, formatEntityTypeFa } from '../utils/labels';
 
 interface ContentCardProps {
   item: ContentItem;
-  onSelectPerson: (personId: string) => void;
+  onSelectEntity: (entityId: string) => void;
   onSelectTopic: (topicId: string) => void;
-  onToggleLike: (contentId: string) => void;
-  onToggleSave: (contentId: string) => void;
-  onFeedback: (contentId: string, type: 'not_interested' | 'hidden') => void;
-  onHidePerson: (personId: string) => void;
-  onOpenOriginal?: (contentId: string) => void;
+  onToggleFollowAuthor: (entityId: string) => void;
+  onLike: (contentId: string) => void;
+  onSave: (contentId: string) => void;
+  onOpenSource: (contentId: string, url: string) => void;
+  showNotInterested?: boolean;
+  onNotInterested?: (scopeType: 'content' | 'entity', targetId: string) => void;
 }
 
-export function ContentCard({
+export const ContentCard: React.FC<ContentCardProps> = ({
   item,
-  onSelectPerson,
+  onSelectEntity,
   onSelectTopic,
-  onToggleLike,
-  onToggleSave,
-  onFeedback,
-  onHidePerson,
-  onOpenOriginal,
-}: ContentCardProps) {
-  const [expandedDetails, setExpandedDetails] = useState(false);
-
+  onToggleFollowAuthor,
+  onLike,
+  onSave,
+  onOpenSource,
+  showNotInterested = false,
+  onNotInterested,
+}) => {
   return (
-    <article className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 md:p-6 transition-colors">
-      {/* Unboxed inline metadata line (Zero-Pill discipline) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] mb-3">
+    <article className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 transition-colors hover:border-stone-300 dark:hover:border-slate-700">
+      {/* Unboxed Editorial Kicker Line */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-slate-400 mb-3">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={() => onSelectPerson(item.authorId)}
-            className="text-right font-semibold text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 dark:hover:text-blue-400 transition-colors break-words"
-          >
-            {item.authorNameFa}
-            <span className="font-normal text-[#57534E] dark:text-[#9CA3AF] mr-1.5">
-              ({item.authorName})
-            </span>
-          </button>
-          {item.authorVerificationStatus === 'unverified' && (
-            <span className="text-amber-700 dark:text-amber-400 font-medium">
-              · تاییدنشده
-            </span>
+          {item.feedSource && (
+            <>
+              <span
+                className={
+                  item.feedSource === 'following'
+                    ? 'font-medium text-blue-800 dark:text-blue-400'
+                    : 'font-medium text-amber-800 dark:text-amber-400'
+                }
+              >
+                {item.feedSource === 'following' ? 'دنبال‌شده' : 'پیشنهادی'}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
           )}
+          <span>{formatContentTypeFa(item.contentType)}</span>
           <span aria-hidden="true">·</span>
-          <span>{ROLE_LABELS[item.attributionRole] ?? item.attributionRole}</span>
+          <span>{item.domains.map(formatDomainFa).join(' / ')}</span>
           <span aria-hidden="true">·</span>
-          <span>{TYPE_LABELS[item.contentType] ?? item.contentType}</span>
-          <span aria-hidden="true">·</span>
-          <span>{item.domains.map((d) => DOMAIN_LABELS[d] ?? d).join('، ')}</span>
-          <span aria-hidden="true">·</span>
-          <time className="tabular-nums" dateTime={item.publishedAt}>
-            {formatPersianDate(item.publishedAt)}
-          </time>
+          <time className="font-mono-tabular">{formatDateFa(item.publishedAt)}</time>
         </div>
-        {item.limitedMetadataOnly && (
-          <span className="text-amber-700 dark:text-amber-400 text-[11px]">
-            خلاصه بر اساس فراداده محدود
+
+        <button
+          type="button"
+          onClick={() => onToggleFollowAuthor(item.authorId)}
+          className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap shrink-0 ${
+            item.authorFollowed
+              ? 'border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300'
+              : 'border-stone-200 dark:border-slate-700 text-stone-700 dark:text-slate-300 hover:bg-stone-50 dark:hover:bg-slate-800'
+          }`}
+        >
+          {item.authorFollowed ? <UserCheck className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+          <span>{item.authorFollowed ? 'دنبال می‌کنید' : 'دنبال کردن'}</span>
+        </button>
+      </div>
+
+      {/* Author Byline */}
+      <div className="flex flex-wrap items-center gap-2 mb-2.5 text-sm">
+        <button
+          type="button"
+          onClick={() => onSelectEntity(item.authorId)}
+          className="font-semibold text-stone-900 dark:text-slate-100 hover:text-blue-800 dark:hover:text-blue-400 transition-colors text-right"
+        >
+          {item.authorNameFa}
+        </button>
+        <span className="text-xs text-stone-400 dark:text-slate-500 font-editorial-latin" dir="ltr">
+          {item.authorName}
+        </span>
+        {item.authorEntityType && item.authorEntityType !== 'person' && (
+          <span className="text-xs text-stone-500 dark:text-slate-400">
+            · {formatEntityTypeFa(item.authorEntityType)}
           </span>
+        )}
+        {item.authorVerificationStatus === 'unverified' && (
+          <span className="text-xs text-amber-700 dark:text-amber-400">· تاییدنشده</span>
         )}
       </div>
 
-      {/* Headline + Original Title */}
-      <div className="mb-3 min-w-0">
-        <h3 className="text-lg md:text-xl font-semibold text-[#18181B] dark:text-[#F3F4F6] leading-snug break-words">
-          {item.persianTitle}
-        </h3>
-        <p
-          dir="ltr"
-          className="text-xs font-editorial-latin text-[#57534E] dark:text-[#9CA3AF] mt-1 text-right truncate"
-        >
-          {item.originalTitle}
-        </p>
-      </div>
+      {/* Persian & Original Titles */}
+      <h3 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-slate-50 leading-snug mb-1.5">
+        {item.persianTitle}
+      </h3>
+      <p className="text-xs text-stone-500 dark:text-slate-400 font-editorial-latin mb-3 truncate" dir="ltr">
+        {item.originalTitle}
+      </p>
 
-      {/* Concise 2-4 sentence Persian summary */}
-      <p className="text-[15px] leading-relaxed text-[#27272A] dark:text-[#E5E7EB] mb-4 break-words">
+      {/* Signal-Backed Reason (strictly real backend explanation, no hallucinated score) */}
+      {item.relevanceReasons && item.relevanceReasons.length > 0 && (
+        <p className="text-xs text-stone-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400 shrink-0" />
+          <span>{item.relevanceReasons.join(' · ')}</span>
+        </p>
+      )}
+
+      {/* Persian Editorial Summary */}
+      <p className="text-sm sm:text-[15px] text-stone-700 dark:text-slate-300 leading-relaxed mb-4">
         {item.persianSummary}
       </p>
 
-      {/* Key Takeaways (max 3) */}
+      {/* Key Takeaways */}
       {item.keyTakeaways.length > 0 && (
-        <div className="border-t border-[#E5E0D8]/70 dark:border-[#1F2937] pt-3 mb-4">
-          <div className="text-xs font-semibold text-[#57534E] dark:text-[#9CA3AF] mb-2">
-            نکات کلیدی
-          </div>
-          <ul className="space-y-1.5 text-sm text-[#27272A] dark:text-[#D1D5DB]">
-            {item.keyTakeaways.slice(0, 3).map((pt, idx) => (
-              <li key={idx} className="flex items-start gap-2 min-w-0">
-                <span className="text-blue-700 dark:text-blue-400 font-mono-tabular text-xs mt-1 shrink-0">
-                  0{idx + 1}.
-                </span>
-                <span className="min-w-0 flex-1 break-words">{pt}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="space-y-1.5 text-xs sm:text-sm text-stone-600 dark:text-slate-300 border-t border-stone-100 dark:border-slate-800/80 pt-3 mb-4">
+          {item.keyTakeaways.map((point, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <span className="font-mono-tabular text-stone-400 dark:text-slate-500 select-none">
+                {idx + 1}.
+              </span>
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
       )}
 
-      {/* Optional Interview Timestamps or Terminology Toggle */}
-      {(item.terminology.length > 0 || (item.timestamps && item.timestamps.length > 0)) && (
-        <div className="mb-4">
-          <button
-            type="button"
-            onClick={() => setExpandedDetails((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
-          >
-            {expandedDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            {expandedDetails
-              ? 'بستن اصطلاحات و زمان‌بندی'
-              : `نمایش ${item.timestamps && item.timestamps.length > 0 ? 'نقاط زمانی مصاحبه و ' : ''}اصطلاحات تخصصی`}
-          </button>
-
-          {expandedDetails && (
-            <div className="mt-3 pt-3 border-t border-[#E5E0D8]/70 dark:border-[#1F2937] grid gap-3 md:grid-cols-2 text-xs">
-              {item.timestamps && item.timestamps.length > 0 && (
-                <div>
-                  <div className="font-semibold text-[#57534E] dark:text-[#9CA3AF] mb-1.5">
-                    نقاط کلیدی زمان مصاحبه
-                  </div>
-                  <ul className="space-y-1">
-                    {item.timestamps.map((ts, i) => (
-                      <li key={i} className="flex items-center gap-2">
-                        <span className="font-mono-tabular text-blue-700 dark:text-blue-400">{ts.time}</span>
-                        <span className="text-[#27272A] dark:text-[#D1D5DB]">{ts.labelFa}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {item.terminology.length > 0 && (
-                <div>
-                  <div className="font-semibold text-[#57534E] dark:text-[#9CA3AF] mb-1.5">
-                    واژه‌نامه ضروری
-                  </div>
-                  <dl className="space-y-1">
-                    {item.terminology.map((t, i) => (
-                      <div key={i}>
-                        <dt className="font-semibold text-[#18181B] dark:text-[#F3F4F6] inline">
-                          {t.term}:{' '}
-                        </dt>
-                        <dd className="text-[#57534E] dark:text-[#9CA3AF] inline">{t.explanationFa}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Topics & Reason (Clean unboxed links) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#9CA3AF] pb-3 mb-3 border-b border-[#E5E0D8]/70 dark:border-[#1F2937]">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>موضوعات:</span>
+      {/* Interactive Topics & Terminology */}
+      {item.topicIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-4">
           {item.topicIds.map((tid, idx) => (
-            <span key={tid} className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onSelectTopic(tid)}
-                className="text-[#18181B] dark:text-[#E5E7EB] hover:text-blue-700 dark:hover:text-blue-400 underline decoration-[#D6CEBE] dark:decoration-[#374151] underline-offset-4"
-              >
-                {item.topicNamesFa[idx] ?? tid}
-              </button>
-              {idx < item.topicIds.length - 1 && <span aria-hidden="true">/</span>}
-            </span>
+            <button
+              key={tid}
+              type="button"
+              onClick={() => onSelectTopic(tid)}
+              className="text-xs text-stone-600 dark:text-slate-300 hover:text-blue-800 dark:hover:text-blue-300 border border-stone-200 dark:border-slate-700 rounded-md px-2.5 py-1 transition-colors"
+            >
+              # {item.topicNamesFa[idx] || tid}
+            </button>
           ))}
         </div>
-        {item.relevanceReasons && item.relevanceReasons.length > 0 && (
-          <span className="text-[11px] text-[#78716C] dark:text-[#9CA3AF]">
-            {item.relevanceReasons[0]}
-          </span>
-        )}
-      </div>
+      )}
 
-      {/* Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Action Bar: Like, Strictly Private Save, Original Source, Optional Explore-Only Not Interested */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-100 dark:border-slate-800">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onToggleLike(item.id)}
+            onClick={() => onLike(item.id)}
             aria-label={`پسندیدن ${item.persianTitle}`}
-            aria-pressed={Boolean(item.userLiked)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
               item.userLiked
-                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
-                : 'border-[#E5E0D8] dark:border-[#374151] text-[#57534E] dark:text-[#D1D5DB] hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937]'
+                ? 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                : 'border-stone-200 dark:border-slate-700 text-stone-600 dark:text-slate-300 hover:bg-stone-50 dark:hover:bg-slate-800'
             }`}
           >
             <Heart className={`w-3.5 h-3.5 ${item.userLiked ? 'fill-current' : ''}`} />
@@ -241,61 +158,41 @@ export function ContentCard({
 
           <button
             type="button"
-            onClick={() => onToggleSave(item.id)}
+            onClick={() => onSave(item.id)}
             aria-label={`ذخیره خصوصی ${item.persianTitle}`}
-            aria-pressed={Boolean(item.userSaved)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
               item.userSaved
-                ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300'
-                : 'border-[#E5E0D8] dark:border-[#374151] text-[#57534E] dark:text-[#D1D5DB] hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937]'
+                ? 'border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300'
+                : 'border-stone-200 dark:border-slate-700 text-stone-600 dark:text-slate-300 hover:bg-stone-50 dark:hover:bg-slate-800'
             }`}
           >
             <Bookmark className={`w-3.5 h-3.5 ${item.userSaved ? 'fill-current' : ''}`} />
-            <span>{item.userSaved ? 'ذخیره‌شده' : 'ذخیره'}</span>
+            <span>{item.userSaved ? 'ذخیره خصوصی شد' : 'ذخیره خصوصی'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onFeedback(item.id, 'not_interested')}
-            aria-label={`عدم علاقه به ${item.persianTitle}`}
-            title="کم‌اهمیت‌سازی موضوعات مشابه"
-            className="p-2 rounded-lg border border-transparent hover:border-[#E5E0D8] dark:hover:border-[#374151] text-[#78716C] dark:text-[#9CA3AF] hover:text-[#18181B] dark:hover:text-[#F3F4F6] transition-colors"
-          >
-            <ThumbsDown className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onFeedback(item.id, 'hidden')}
-            aria-label={`پنهان کردن محتوای ${item.persianTitle}`}
-            title="پنهان کردن این محتوا"
-            className="p-2 rounded-lg border border-transparent hover:border-[#E5E0D8] dark:hover:border-[#374151] text-[#78716C] dark:text-[#9CA3AF] hover:text-[#18181B] dark:hover:text-[#F3F4F6] transition-colors"
-          >
-            <EyeOff className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onHidePerson(item.authorId)}
-            aria-label={`پنهان کردن مطالب ${item.authorNameFa}`}
-            title={`پنهان کردن تمام مطالب ${item.authorNameFa}`}
-            className="p-2 rounded-lg border border-transparent hover:border-[#E5E0D8] dark:hover:border-[#374151] text-[#78716C] dark:text-[#9CA3AF] hover:text-[#18181B] dark:hover:text-[#F3F4F6] transition-colors"
-          >
-            <UserX className="w-3.5 h-3.5" />
-          </button>
+          {showNotInterested && onNotInterested && (
+            <button
+              type="button"
+              onClick={() => onNotInterested('content', item.id)}
+              className="text-xs text-stone-400 dark:text-slate-500 hover:text-stone-700 dark:hover:text-slate-300 px-2 py-1.5 rounded-md transition-colors"
+              title="فقط پیشنهادهای کاوش را تنظیم می‌کند و محتوا را از جستجو یا خانه پنهان نمی‌کند"
+            >
+              عدم تمایل
+            </button>
+          )}
         </div>
 
         <a
           href={item.canonicalUrl}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => onOpenOriginal?.(item.id)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
+          onClick={() => onOpenSource(item.id, item.canonicalUrl)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-800 dark:text-blue-400 hover:underline whitespace-nowrap"
         >
-          <span>مشاهده منبع اصلی</span>
+          <span>مطالعه منبع اصلی</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>
     </article>
   );
-}
+};

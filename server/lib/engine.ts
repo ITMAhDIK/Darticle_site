@@ -11,7 +11,7 @@ import type {
 export interface FeedScoringInput {
   item: ContentItem;
   userInterests: string[];
-  personalDomainRanks: Record<string, Record<string, number>>; // domain -> personId -> 1-based rank
+  personalDomainRanks: Record<string, Record<string, number>>;
   editorialDomainRanks: Partial<Record<DomainSlug, number>>;
   likedTopics: Set<string>;
   notInterestedIds: Set<string>;
@@ -27,13 +27,6 @@ export interface FeedScoreResult {
   reasons: string[];
 }
 
-/**
- * Pure configurable ranking engine for the For You feed.
- * Enforces:
- * 1. Likes NEVER boost global KOL editorial ranking.
- * 2. Personal priority is strictly isolated per domain.
- * 3. Hidden items/KOLs are excluded immediately.
- */
 export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResult {
   const {
     item,
@@ -53,8 +46,6 @@ export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResu
   }
 
   const reasons: string[] = [];
-
-  // 1. Topic & domain interest match (0..1)
   const interestSet = new Set(userInterests.map((s) => s.toLowerCase()));
   const domainMatches = item.domains.filter((d) => interestSet.has(d.toLowerCase())).length;
   const topicMatches = item.topicIds.filter((t) => interestSet.has(t.toLowerCase()) || likedTopics.has(t)).length;
@@ -63,7 +54,6 @@ export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResu
     reasons.push('مرتبط با حوزه‌ها و موضوعات منتخب شما');
   }
 
-  // 2. Domain-specific Personal Priority (NEVER leaks across unrelated domains)
   let bestPersonalScore = 0;
   for (const dom of item.domains) {
     const rankMap = personalDomainRanks[dom];
@@ -75,7 +65,6 @@ export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResu
       }
     }
   }
-  // Check general universe list only if item domain wasn't ranked specifically
   if (bestPersonalScore === 0 && personalDomainRanks.general?.[item.authorId]) {
     const rank = personalDomainRanks.general[item.authorId];
     bestPersonalScore = 0.7 / (1 + Math.max(0, rank - 1) * 0.35);
@@ -84,7 +73,6 @@ export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResu
     reasons.push('در اولویت بالای فهرست شخصی شما');
   }
 
-  // 3. Domain-specific Editorial Priority (independent from user likes!)
   let bestEditorialScore = 0;
   for (const dom of item.domains) {
     const edRank = editorialDomainRanks[dom];
@@ -97,15 +85,10 @@ export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResu
     reasons.push('رتبه تحریریه بالا در این حوزه');
   }
 
-  // 4. Content quality & confidence (0..1)
   const qualityScore = Math.max(0, Math.min(1, item.confidenceScore));
-
-  // 5. Recency decay (half-life ~72 hours)
   const pubMs = new Date(item.publishedAt).getTime();
   const ageHours = Number.isFinite(pubMs) ? Math.max(0, (nowMs - pubMs) / (1000 * 60 * 60)) : 72;
   const recencyScore = Math.exp(-ageHours / 96);
-
-  // 6. Topic affinity from past likes (content-level signal, NOT KOL popularity)
   const topicRelevance = item.topicIds.some((t) => likedTopics.has(t)) ? 0.85 : 0.35;
 
   let rawScore =
@@ -127,9 +110,6 @@ export function computePersonalFeedScore(input: FeedScoringInput): FeedScoreResu
   };
 }
 
-/**
- * Normalizes URLs by stripping tracking query params, fragments, and trailing slashes.
- */
 export function normalizeSourceUrl(rawUrl: string): string {
   try {
     const u = new URL(rawUrl.trim());
@@ -139,10 +119,9 @@ export function normalizeSourceUrl(rawUrl: string): string {
       u.searchParams.delete(p);
     }
     u.hostname = u.hostname.toLowerCase().replace(/^www\./, '');
-    let path = u.pathname.replace(/\/+$/, '');
-    if (!path) path = '';
+    const p = u.pathname.replace(/\/+$/, '');
     const qs = u.searchParams.toString();
-    return `${u.protocol}//${u.hostname}${path}${qs ? `?${qs}` : ''}`;
+    return `${u.protocol}//${u.hostname}${p}${qs ? `?${qs}` : ''}`;
   } catch {
     return rawUrl.trim().toLowerCase();
   }
@@ -157,9 +136,6 @@ export function computeContentFingerprint(title: string, authorId: string, bodyS
   return crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 24);
 }
 
-/**
- * Defensive deduplication: prevents duplicate content items across discovery channels.
- */
 export function isDuplicateContent(
   candidate: { sourceSpecificId?: string; canonicalUrl: string; title: string; authorId: string; body?: string },
   existing: Array<{ sourceSpecificId: string; canonicalUrl: string; fingerprint?: string; originalTitle: string; authorId: string }>
@@ -190,17 +166,10 @@ const ALLOWED_ATTRIBUTION_ROLES: Set<AttributionRole> = new Set([
   'publisher',
 ]);
 
-/**
- * Validates that a person actually authored or substantively participated in the content.
- * Mere third-party mentions ('mentioned') are rejected from KOL attribution.
- */
 export function isValidPersonAttribution(role: AttributionRole): boolean {
   return ALLOWED_ATTRIBUTION_ROLES.has(role);
 }
 
-/**
- * Historical-data rule: only ingest content published on or after the source activation watermark.
- */
 export function isPostWatermarkEligible(publishedAtIso: string, activationWatermarkIso: string): boolean {
   const pub = new Date(publishedAtIso).getTime();
   const watermark = new Date(activationWatermarkIso).getTime();
@@ -208,9 +177,6 @@ export function isPostWatermarkEligible(publishedAtIso: string, activationWaterm
   return pub >= watermark;
 }
 
-/**
- * Enforces Darticle summarization rules: concise 2-4 Persian sentences, max 3 takeaways.
- */
 export function validateSummaryFormat(summary: string, takeaways: string[]): {
   valid: boolean;
   sentenceCount: number;
@@ -254,7 +220,6 @@ export function decidePublicationStatus(
   const vals = Object.values(confidenceDimensions);
   const minDim = Math.min(...vals);
   const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-  // Require both strong average AND no weak link (e.g. broken attribution)
   const overallScore = Number((avg * 0.7 + minDim * 0.3).toFixed(3));
 
   if (overallScore >= autoPublishThreshold && confidenceDimensions.attributionAccuracy >= 0.75) {
@@ -266,9 +231,6 @@ export function decidePublicationStatus(
   return { overallScore, status: 'rejected' };
 }
 
-/**
- * Computes age from ISO birth date; returns null if missing (never fabricates age).
- */
 export function computeAgeFromBirthDate(birthDate: string | null, referenceDate = new Date()): number | null {
   if (!birthDate) return null;
   const dob = new Date(birthDate);
@@ -281,9 +243,6 @@ export function computeAgeFromBirthDate(birthDate: string | null, referenceDate 
   return age >= 0 ? age : null;
 }
 
-/**
- * Bilingual search across Persian, English, aliases, and normalized transliteration.
- */
 export function matchBilingualText(query: string, candidates: Array<string | null | undefined>): boolean {
   const q = normalizeSearchText(query);
   if (!q) return true;
@@ -311,9 +270,6 @@ export interface GraphLayoutNode {
   degree: number;
 }
 
-/**
- * Deterministic spring/cluster layout for Knowledge Graph visualization.
- */
 export function computeDeterministicGraphLayout(
   nodeIds: string[],
   edges: Array<{ sourceId: string; targetId: string }>,
@@ -338,7 +294,7 @@ export function computeDeterministicGraphLayout(
     } else {
       const ring = idx < 8 ? 1 : idx < 22 ? 2 : 3;
       const ringRadius = ring === 1 ? 145 : ring === 2 ? 245 : 330;
-      const angle = (idx * 2.399963229728653) % (Math.PI * 2); // golden angle spiral
+      const angle = (idx * 2.399963229728653) % (Math.PI * 2);
       positions[id] = {
         x: Math.max(70, Math.min(width - 70, cx + Math.cos(angle) * ringRadius)),
         y: Math.max(60, Math.min(height - 60, cy + Math.sin(angle) * (ringRadius * 0.75))),
@@ -346,7 +302,6 @@ export function computeDeterministicGraphLayout(
     }
   });
 
-  // 25 iterations of mild force refinement so connected nodes cluster closer
   for (let iter = 0; iter < 25; iter++) {
     const forces: Record<string, { fx: number; fy: number }> = {};
     for (const id of sorted) forces[id] = { fx: 0, fy: 0 };
@@ -403,9 +358,6 @@ export function computeDeterministicGraphLayout(
   return result;
 }
 
-/**
- * Validates SSRF safety for user/admin-supplied external URLs.
- */
 export function isSafePublicHttpUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);

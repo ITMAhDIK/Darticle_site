@@ -1,682 +1,895 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Check,
+  ArrowRight,
+  CheckCircle2,
   Cpu,
-  Pause,
-  Play,
-  Shield,
-  Sliders,
+  Database,
+  GitMerge,
+  KeyRound,
+  LogOut,
+  Plus,
+  ShieldAlert,
   Sparkles,
-  X,
+  XCircle,
 } from 'lucide-react';
 import { apiFetch, setMemoryAdminToken } from '../api/client';
 import type {
   AiConfig,
-  AttributionRole,
   ContentItem,
-  ContentType,
-  ModerationItem,
+  EntityChangeProposal,
   Person,
   RankingConfig,
-  SourceConfig,
+  UnifiedEntityType,
 } from '../types/darticle';
+import { formatDateFa, formatDomainFa, formatEntityTypeFa } from '../utils/labels';
 
-interface AdminDashboardData {
-  stats: {
-    totalKols: number;
-    verifiedKols: number;
-    unverifiedKols: number;
-    totalOrgs: number;
-    totalContent: number;
-    reviewContent: number;
-    pendingModeration: number;
-    activeSources: number;
-    totalSources: number;
+interface AdminPanelViewProps {
+  onExitAdmin: () => void;
+}
+
+interface AdminDashboardResponse {
+  stats: Record<string, number>;
+  diagnostics: {
+    geminiApiConfigured: boolean;
+    sessionSecretConfigured: boolean;
+    nodeEnv: string;
+    dbPathConfigured: boolean;
+    sourceErrors: Array<Record<string, unknown>>;
   };
-  sources: Array<Record<string, unknown>>;
-  moderationQueue: ModerationItem[];
+  entities: Person[];
+  sources: Array<{
+    id: string;
+    name: string;
+    source_type: string;
+    status: string;
+    poll_interval_hours: number;
+    last_error: string | null;
+  }>;
+  moderationQueue: Array<{
+    id: string;
+    itemType: string;
+    title: string;
+    payload: Record<string, unknown>;
+    status: string;
+    createdAt: string;
+  }>;
+  changeProposals: EntityChangeProposal[];
+  taxonomyProposals: Array<{
+    id: string;
+    proposalType: string;
+    nameFa: string;
+    nameEn: string;
+    domain: string;
+    descriptionFa: string;
+    status: string;
+    createdAt: string;
+  }>;
   rankingConfigs: RankingConfig[];
   aiConfig: AiConfig;
   contentItems: ContentItem[];
-  auditLogs: Array<{ id: string; action: string; targetId: string | null; createdAt: string }>;
+  auditLogs: Array<{
+    id: string;
+    adminUserId: string;
+    action: string;
+    targetId: string | null;
+    createdAt: string;
+  }>;
 }
 
-interface AdminPanelViewProps {
-  people: Person[];
-  onDataChanged: () => Promise<void>;
-}
-
-export function AdminPanelView({ people, onDataChanged }: AdminPanelViewProps) {
+export const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onExitAdmin }) => {
   const [authStatus, setAuthStatus] = useState<{
+    checked: boolean;
     isAuthed: boolean;
     needsClaim: boolean;
-    usesEnvPasscode: boolean;
-  } | null>(null);
+  }>({ checked: false, isAuthed: false, needsClaim: false });
   const [passcode, setPasscode] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'moderation' | 'kols' | 'ingest' | 'sources' | 'ai_ranking'>('overview');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<'inbox' | 'entities' | 'content' | 'config'>('inbox');
+  const [dashboard, setDashboard] = useState<AdminDashboardResponse | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  // Live Gemini Ingestion state
+  // New entity state
+  const [newEntType, setNewEntType] = useState<UnifiedEntityType>('person');
+  const [newEntNameFa, setNewEntNameFa] = useState('');
+  const [newEntNameEn, setNewEntNameEn] = useState('');
+  const [newEntTitleFa, setNewEntTitleFa] = useState('');
+  const [newEntBioFa, setNewEntBioFa] = useState('');
+  const [newEntWebsite, setNewEntWebsite] = useState('');
+
+  // Merge duplicates state
+  const [mergeSourceId, setMergeSourceId] = useState('');
+  const [mergeTargetId, setMergeTargetId] = useState('');
+
+  // AI content ingestion state
   const [ingestUrl, setIngestUrl] = useState('');
+  const [ingestAuthorId, setIngestAuthorId] = useState('');
   const [ingestTitle, setIngestTitle] = useState('');
   const [ingestText, setIngestText] = useState('');
-  const [ingestAuthor, setIngestAuthor] = useState('howard-marks');
-  const [ingestType, setIngestType] = useState<ContentType>('article');
-  const [ingestRole, setIngestRole] = useState<AttributionRole>('author');
+  const [ingestFetchUrl, setIngestFetchUrl] = useState(true);
   const [ingesting, setIngesting] = useState(false);
 
-  // Editable AI Config & Ranking
-  const [aiDraft, setAiDraft] = useState<AiConfig | null>(null);
+  // Proposal note map
+  const [noteByProposal, setNoteByProposal] = useState<Record<string, string>>({});
 
-  async function checkAdminStatus() {
-    const st = await apiFetch<{ isAuthed: boolean; needsClaim: boolean; usesEnvPasscode: boolean }>(
-      '/api/v1/admin/auth/status'
-    );
-    setAuthStatus(st);
-    if (st.isAuthed) {
-      await loadDashboard();
+  const checkAdminAuth = async () => {
+    try {
+      const res = await apiFetch<{ isAuthed: boolean; needsClaim: boolean }>('/api/v1/admin/auth/status');
+      setAuthStatus({ checked: true, isAuthed: res.isAuthed, needsClaim: res.needsClaim });
+      if (res.isAuthed) {
+        void loadDashboard();
+      }
+    } catch (err) {
+      setAuthStatus({ checked: true, isAuthed: false, needsClaim: false });
+      setAuthError(err instanceof Error ? err.message : 'خطا در بررسی دسترسی سوپرادمین');
     }
-  }
+  };
 
-  async function loadDashboard() {
-    const data = await apiFetch<AdminDashboardData>('/api/v1/admin/dashboard');
-    setDashboard(data);
-    setAiDraft(data.aiConfig);
-  }
+  const loadDashboard = async () => {
+    try {
+      const res = await apiFetch<AdminDashboardResponse>('/api/v1/admin/dashboard');
+      setDashboard(res);
+      if (!ingestAuthorId && res.entities.length > 0) {
+        setIngestAuthorId(res.entities[0].id);
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'خطا در بارگذاری داشبورد ادمین');
+    }
+  };
 
   useEffect(() => {
-    checkAdminStatus();
+    void checkAdminAuth();
   }, []);
 
-  async function handleAdminAuth(e: React.FormEvent) {
+  const handleAdminAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     try {
-      const endpoint = authStatus?.needsClaim ? '/api/v1/admin/auth/claim' : '/api/v1/admin/auth/login';
+      const endpoint = authStatus.needsClaim ? '/api/v1/admin/auth/claim' : '/api/v1/admin/auth/login';
       const res = await apiFetch<{ ok: boolean; token: string }>(endpoint, {
         method: 'POST',
         body: JSON.stringify({ passcode }),
       });
       setMemoryAdminToken(res.token);
       setPasscode('');
-      await checkAdminStatus();
+      setAuthStatus({ checked: true, isAuthed: true, needsClaim: false });
+      void loadDashboard();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'خطا در ورود مدیریت.');
+      setAuthError(err instanceof Error ? err.message : 'رمز سوپرادمین معتبر نیست.');
     }
-  }
+  };
 
-  async function handleResolveModeration(id: string, decision: 'approved' | 'rejected') {
-    await apiFetch(`/api/v1/admin/moderation/${id}/resolve`, {
-      method: 'POST',
-      body: JSON.stringify({ decision }),
-    });
-    setStatusMsg(decision === 'approved' ? 'مورد تایید و در پایگاه جهانی ثبت شد.' : 'مورد رد شد.');
-    await loadDashboard();
-    await onDataChanged();
-  }
-
-  async function handleVerifyKol(personId: string, verificationStatus: 'verified' | 'rejected') {
-    await apiFetch(`/api/v1/admin/people/${personId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ verificationStatus }),
-    });
-    setStatusMsg('وضعیت تایید متفکر به‌روزرسانی شد.');
-    await loadDashboard();
-    await onDataChanged();
-  }
-
-  async function handleToggleSource(src: SourceConfig) {
-    const nextStatus = src.status === 'active' ? 'paused' : 'active';
-    await apiFetch(`/api/v1/admin/sources/${src.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    await loadDashboard();
-  }
-
-  async function handleIngestSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setStatusMsg(null);
-    setIngesting(true);
+  const handleAdminLogout = async () => {
     try {
-      const res = await apiFetch<{ id: string; processed: { publicationStatus: string; overallConfidence: number } }>(
-        '/api/v1/admin/content/ingest',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            sourceUrl: ingestUrl,
-            originalTitle: ingestTitle,
-            rawText: ingestText,
-            authorId: ingestAuthor,
-            contentType: ingestType,
-            attributionRole: ingestRole,
-            fetchFromUrl: !ingestText.trim(),
-          }),
-        }
-      );
-      setStatusMsg(
-        `پردازش هوش مصنوعی انجام شد (${res.processed.publicationStatus === 'published' ? 'انتشار خودکار' : 'نگهداری برای بازبینی'} · امتیاز اطمینان: ${Math.round(
-          res.processed.overallConfidence * 100
-        )}٪).`
-      );
+      await apiFetch('/api/v1/admin/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    setMemoryAdminToken(null);
+    setDashboard(null);
+    setAuthStatus({ checked: true, isAuthed: false, needsClaim: false });
+  };
+
+  const handleResolveChangeProposal = async (
+    proposalId: string,
+    decision: 'approved' | 'rejected' | 'clarification_requested'
+  ) => {
+    setActionError(null);
+    try {
+      await apiFetch(`/api/v1/admin/proposals/${proposalId}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, adminNoteFa: noteByProposal[proposalId] || '' }),
+      });
+      setStatusMessage('پیشنهاد ویرایش پروفایل تعیین تکلیف شد.');
+      void loadDashboard();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'خطا در ثبت تصمیم');
+    }
+  };
+
+  const handleResolveModeration = async (id: string, decision: 'approved' | 'rejected') => {
+    try {
+      await apiFetch(`/api/v1/admin/moderation/${id}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
+      setStatusMessage('مورد صف بررسی تایید/رد شد.');
+      void loadDashboard();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'خطا');
+    }
+  };
+
+  const handleResolveTaxonomy = async (id: string, decision: 'approved' | 'rejected') => {
+    try {
+      await apiFetch(`/api/v1/admin/taxonomy-proposals/${id}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      });
+      setStatusMessage('پیشنهاد موضوع بررسی شد.');
+      void loadDashboard();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'خطا');
+    }
+  };
+
+  const handleCreateVerifiedEntity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+    try {
+      await apiFetch('/api/v1/admin/entities', {
+        method: 'POST',
+        body: JSON.stringify({
+          entityType: newEntType,
+          nameFa: newEntNameFa,
+          name: newEntNameEn,
+          titleFa: newEntTitleFa,
+          shortBioFa: newEntBioFa,
+          officialWebsite: newEntWebsite || undefined,
+        }),
+      });
+      setNewEntNameFa('');
+      setNewEntNameEn('');
+      setNewEntTitleFa('');
+      setNewEntBioFa('');
+      setNewEntWebsite('');
+      setStatusMessage('موجودیت جدید تاییدشده به پایگاه دانش اضافه شد.');
+      void loadDashboard();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'خطا در ثبت موجودیت');
+    }
+  };
+
+  const handleMergeEntities = async () => {
+    if (!mergeSourceId || !mergeTargetId) return;
+    setActionError(null);
+    try {
+      await apiFetch('/api/v1/admin/entities/merge', {
+        method: 'POST',
+        body: JSON.stringify({ sourceEntityId: mergeSourceId, targetEntityId: mergeTargetId }),
+      });
+      setStatusMessage('دو موجودیت تکراری با موفقیت ادغام شدند.');
+      setMergeSourceId('');
+      setMergeTargetId('');
+      void loadDashboard();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'خطا در ادغام');
+    }
+  };
+
+  const handleIngestContent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIngesting(true);
+    setActionError(null);
+    try {
+      await apiFetch('/api/v1/admin/content/ingest', {
+        method: 'POST',
+        body: JSON.stringify({
+          sourceUrl: ingestUrl,
+          authorId: ingestAuthorId,
+          originalTitle: ingestTitle || undefined,
+          rawText: ingestText || undefined,
+          fetchFromUrl: ingestFetchUrl,
+          contentType: 'article',
+          attributionRole: 'author',
+        }),
+      });
       setIngestUrl('');
       setIngestTitle('');
       setIngestText('');
-      await loadDashboard();
-      await onDataChanged();
+      setStatusMessage('محتوا با خط لوله هوش مصنوعی پردازش و ثبت شد.');
+      void loadDashboard();
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'خطا در خط لوله پردازش.');
+      setActionError(err instanceof Error ? err.message : 'خطا در پردازش محتوا');
     } finally {
       setIngesting(false);
     }
-  }
+  };
 
-  async function handleSaveAiConfig(e: React.FormEvent) {
-    e.preventDefault();
-    if (!aiDraft) return;
-    await apiFetch('/api/v1/admin/ai-config', {
-      method: 'PUT',
-      body: JSON.stringify(aiDraft),
-    });
-    setStatusMsg('تنظیمات مرکز کنترل هوش مصنوعی ذخیره شد.');
-    await loadDashboard();
-  }
-
-  async function handleSaveRanking(rc: RankingConfig) {
-    await apiFetch(`/api/v1/admin/ranking-configs/${rc.domain}`, {
-      method: 'PUT',
-      body: JSON.stringify(rc),
-    });
-    setStatusMsg(`ضرایب رتبه‌بندی حوزه ${rc.domain} ذخیره شد.`);
-    await loadDashboard();
-  }
-
-  if (!authStatus) {
-    return <div className="h-48 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] animate-pulse" />;
+  if (!authStatus.checked) {
+    return <div className="p-12 text-center text-sm text-stone-500">در حال بررسی دسترسی سوپرادمین...</div>;
   }
 
   if (!authStatus.isAuthed) {
     return (
-      <div className="max-w-md mx-auto bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-2xl p-6 space-y-4">
-        <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
-          <Shield className="w-5 h-5" />
-          <h1 className="text-lg font-bold text-[#18181B] dark:text-[#F3F4F6]">
-            {authStatus.needsClaim ? 'راه‌اندازی اولیه رمز پنل مدیریت' : 'ورود به پنل مدیریت دارتیکل'}
-          </h1>
+      <div className="min-h-[70vh] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-amber-700" />
+              <h1 className="text-lg font-bold text-stone-900 dark:text-slate-100">
+                {authStatus.needsClaim ? 'راه‌اندازی اولیه سوپرادمین دارتیکل' : 'ورود به کنسول تحریریه و سوپرادمین'}
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="text-xs text-stone-500 hover:text-stone-900 flex items-center gap-1"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>بازگشت</span>
+            </button>
+          </div>
+
+          <p className="text-xs text-stone-600 dark:text-slate-400 leading-relaxed">
+            {authStatus.needsClaim
+              ? 'هنوز رمز سوپرادمین تنظیم نشده است. یک رمز حداقل ۶ کاراکتری برای قفل کردن این کنسول تعریف کنید.'
+              : 'این بخش کاملاً ایزوله از ناوبری کاربران عادی است. برای ورود رمز سوپرادمین را وارد کنید.'}
+          </p>
+
+          <form onSubmit={handleAdminAuthSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium mb-1">رمز سوپرادمین</label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-stone-400 absolute right-3 top-2.5" />
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  minLength={6}
+                  required
+                  className="w-full pr-9 pl-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                />
+              </div>
+            </div>
+            {authError && <p className="text-xs text-red-600">{authError}</p>}
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-lg bg-stone-900 dark:bg-blue-700 text-white text-sm font-medium"
+            >
+              {authStatus.needsClaim ? 'تنظیم رمز و ورود' : 'ورود به کنسول مدیریت'}
+            </button>
+          </form>
         </div>
-        <p className="text-xs text-[#57534E] dark:text-[#9CA3AF] leading-relaxed">
-          {authStatus.needsClaim
-            ? 'هنوز رمزی برای پنل مدیریت تنظیم نشده است. یک رمز حداقل ۶ کاراکتری تعیین کنید تا حساب مدیریت قفل و ایمن شود.'
-            : 'رمز دسترسی مدیریت را وارد کنید.'}
-        </p>
-        {authError && <p className="text-xs text-rose-600">{authError}</p>}
-        <form onSubmit={handleAdminAuth} className="space-y-3">
-          <label htmlFor="admin-passcode-input" className="sr-only">رمز مدیریت</label>
-          <input
-            id="admin-passcode-input"
-            type="password"
-            dir="ltr"
-            required
-            minLength={6}
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            placeholder="Admin passcode (min 6 chars)"
-            className="w-full px-3 py-2 text-sm rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-          />
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-lg text-xs font-semibold bg-blue-700 text-white hover:bg-blue-800"
-          >
-            {authStatus.needsClaim ? 'ثبت رمز و ورود به پنل' : 'ورود به پنل مدیریت'}
-          </button>
-        </form>
       </div>
     );
   }
 
-  if (!dashboard) return null;
-
-  const sources: SourceConfig[] = dashboard.sources.map((s) => ({
-    id: String(s.id),
-    name: String(s.name),
-    sourceType: String(s.source_type) as SourceConfig['sourceType'],
-    url: String(s.url),
-    personId: s.person_id ? String(s.person_id) : null,
-    status: String(s.status) as SourceConfig['status'],
-    pollIntervalHours: Number(s.poll_interval_hours),
-    activationWatermarkDate: String(s.activation_watermark_date),
-    lastPolledAt: s.last_polled_at ? String(s.last_polled_at) : null,
-    nextPollAt: s.next_poll_at ? String(s.next_poll_at) : null,
-    discoveredCount: Number(s.discovered_count),
-    successRate: Number(s.success_rate),
-    lastError: s.last_error ? String(s.last_error) : null,
-  }));
-
-  const unverifiedKols = people.filter((p) => p.verificationStatus === 'unverified');
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E5E0D8] dark:border-[#1F2937]">
+      <div className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#18181B] dark:text-[#F3F4F6]">پنل مدیریت و کنترل کیفیت دارتیکل</h1>
-          <p className="text-sm text-[#57534E] dark:text-[#9CA3AF] mt-1">
-            مدیریت متفکران، صف بررسی، منابع، خط لوله هوش مصنوعی Gemini و تنظیم ضرایب رتبه‌بندی.
-          </p>
+          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">بخش ایزوله‌شده سوپرادمین</p>
+          <h1 className="text-xl font-bold text-stone-900 dark:text-slate-100">کنسول کنترل تحریریه و دانش دارتیکل</h1>
         </div>
-
-        <button
-          type="button"
-          onClick={async () => {
-            await apiFetch('/api/v1/admin/auth/logout', { method: 'POST' });
-            setMemoryAdminToken(null);
-            await checkAdminStatus();
-          }}
-          className="px-3 py-1.5 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151]"
-        >
-          خروج از مدیریت
-        </button>
-      </div>
-
-      {statusMsg && (
-        <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs flex items-center justify-between">
-          <span>{statusMsg}</span>
-          <button type="button" onClick={() => setStatusMsg(null)} className="underline">بستن</button>
-        </div>
-      )}
-
-      {/* Admin Sub-Navigation */}
-      <div className="flex items-center gap-1 p-1 bg-[#F1EDE5] dark:bg-[#182235] rounded-lg w-fit max-w-full overflow-x-auto">
-        {[
-          { id: 'overview', label: 'داشبورد و گزارش‌ها' },
-          { id: 'moderation', label: `صف بررسی (${dashboard.stats.pendingModeration})` },
-          { id: 'kols', label: `تایید متفکران (${unverifiedKols.length})` },
-          { id: 'ingest', label: 'خط لوله هوش مصنوعی (Gemini)' },
-          { id: 'sources', label: 'مدیریت منابع' },
-          { id: 'ai_ranking', label: 'تنظیمات AI و رتبه‌بندی' },
-        ].map((t) => (
+        <div className="flex items-center gap-2">
           <button
-            key={t.id}
             type="button"
-            onClick={() => setActiveTab(t.id as typeof activeTab)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
-              activeTab === t.id
-                ? 'bg-white dark:bg-[#111827] text-[#18181B] dark:text-[#F3F4F6]'
-                : 'text-[#57534E] dark:text-[#9CA3AF]'
-            }`}
+            onClick={onExitAdmin}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-stone-200 dark:border-slate-700 text-xs"
           >
-            {t.label}
+            <ArrowRight className="w-3.5 h-3.5" />
+            <span>خروج به فضای کاربری</span>
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => void handleAdminLogout()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 text-xs text-red-600"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>خروج ادمین</span>
+          </button>
+        </div>
       </div>
 
-      {activeTab === 'overview' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {dashboard && (
+        <>
+          {/* Compact KPI Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             {[
-              { label: 'کل متفکران', value: dashboard.stats.totalKols },
-              { label: 'تاییدشده / در انتظار', value: `${dashboard.stats.verifiedKols} / ${dashboard.stats.unverifiedKols}` },
-              { label: 'محتوای منتشرشده', value: dashboard.stats.totalContent },
-              { label: 'منابع فعال', value: `${dashboard.stats.activeSources} از ${dashboard.stats.totalSources}` },
-            ].map((stat, i) => (
-              <div key={i} className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-4">
-                <div className="text-xs text-[#57534E] dark:text-[#9CA3AF]">{stat.label}</div>
-                <div className="text-xl font-bold tabular-nums mt-1">{stat.value}</div>
+              ['کاربران', dashboard.stats.totalUsers],
+              ['کل موجودیت‌ها', dashboard.stats.totalEntities],
+              ['محتوای منتشرشده', dashboard.stats.totalContent],
+              ['پیشنهادهای ویرایش', dashboard.stats.pendingEditProposals],
+              ['صف بررسی', dashboard.stats.pendingModeration],
+              ['شبکه‌های خصوصی', dashboard.stats.personalNetworksCount],
+            ].map(([label, val]) => (
+              <div
+                key={String(label)}
+                className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-xl p-3.5"
+              >
+                <div className="text-xs text-stone-500">{label}</div>
+                <div className="text-xl font-bold tabular-nums text-stone-900 dark:text-slate-100 mt-1">{val ?? 0}</div>
               </div>
             ))}
           </div>
 
-          <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5">
-            <h2 className="text-sm font-bold mb-3">لاگ ممیزی عملیات مدیریت</h2>
-            <ul className="space-y-2 text-xs">
-              {dashboard.auditLogs.length === 0 ? (
-                <li className="text-[#57534E]">هنوز رویدادی ثبت نشده است.</li>
-              ) : (
-                dashboard.auditLogs.slice(0, 10).map((log) => (
-                  <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b last:border-b-0 border-[#E5E0D8]/60 dark:border-[#1F2937]">
-                    <span className="font-mono-tabular min-w-0 break-all">{log.action} {log.targetId ? `(${log.targetId})` : ''}</span>
-                    <span className="text-[#78716C] tabular-nums shrink-0">{log.createdAt.slice(0, 16)}</span>
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
-        </div>
-      )}
+          {statusMessage && (
+            <div className="px-4 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+              <span>{statusMessage}</span>
+              <button type="button" onClick={() => setStatusMessage(null)}>
+                بستن
+              </button>
+            </div>
+          )}
+          {actionError && (
+            <div className="px-4 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700">
+              {actionError}
+            </div>
+          )}
 
-      {activeTab === 'moderation' && (
-        <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
-          <h2 className="text-sm font-bold">پیشنهادهای ارسالی کاربران</h2>
-          {dashboard.moderationQueue.length === 0 ? (
-            <p className="text-xs text-[#57534E]">صف بررسی خالی است.</p>
-          ) : (
-            <ul className="space-y-3">
-              {dashboard.moderationQueue.map((item) => (
-                <li
-                  key={item.id}
-                  className="p-4 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                >
-                  <div>
-                    <div className="font-bold">{item.title}</div>
-                    <div className="text-[#57534E] mt-1">
-                      نوع: {item.itemType} · وضعیت: {item.status}
-                    </div>
+          {/* Admin Section Tabs */}
+          <div className="w-fit max-w-full overflow-x-auto flex items-center gap-1 p-1 bg-stone-100 dark:bg-slate-800 rounded-lg">
+            {[
+              ['inbox', 'صندوق بررسی و پیشنهادهای ویرایش'],
+              ['entities', 'مدیریت و ادغام موجودیت‌ها'],
+              ['content', 'تزریق محتوای هوش مصنوعی'],
+              ['config', 'منابع، رتبه‌بندی و وضعیت سرور'],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key as typeof tab)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
+                  tab === key
+                    ? 'bg-white dark:bg-slate-900 text-stone-900 dark:text-slate-100 shadow-xs'
+                    : 'text-stone-600 dark:text-slate-400'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'inbox' && (
+            <div className="space-y-6">
+              {/* Entity Profile Edit Proposals with Diff */}
+              <section className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+                <h2 className="text-base font-bold text-stone-900 dark:text-slate-100">
+                  پیشنهادهای ویرایش پروفایل موجودیت‌ها ({dashboard.changeProposals.length})
+                </h2>
+                {dashboard.changeProposals.length === 0 ? (
+                  <p className="text-sm text-stone-500">پیشنهاد ویرایشی ثبت نشده است.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {dashboard.changeProposals.map((prop) => (
+                      <div
+                        key={prop.id}
+                        className="p-4 rounded-xl border border-stone-200 dark:border-slate-800 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-sm font-bold text-stone-900 dark:text-slate-100">
+                            {prop.entityNameFa} ({prop.entityName})
+                          </div>
+                          <span className="text-xs text-stone-500">
+                            وضعیت: {prop.status} · {formatDateFa(prop.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-stone-600 dark:text-slate-400">دلیل کاربر: {prop.rationaleFa}</p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div className="p-3 rounded-lg bg-stone-50 dark:bg-slate-900 border border-stone-100 dark:border-slate-800">
+                            <div className="font-semibold mb-1 text-stone-500">وضعیت فعلی</div>
+                            <pre className="whitespace-pre-wrap font-mono-tabular text-[11px]" dir="auto">
+                              {JSON.stringify(prop.currentSnapshot, null, 2)}
+                            </pre>
+                          </div>
+                          <div className="p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900">
+                            <div className="font-semibold mb-1 text-blue-800 dark:text-blue-400">تغییر پیشنهادی</div>
+                            <pre className="whitespace-pre-wrap font-mono-tabular text-[11px]" dir="auto">
+                              {JSON.stringify(prop.proposedChanges, null, 2)}
+                            </pre>
+                          </div>
+                        </div>
+                        {prop.status === 'pending' && (
+                          <div className="flex flex-wrap items-center gap-2 pt-2">
+                            <input
+                              type="text"
+                              value={noteByProposal[prop.id] || ''}
+                              onChange={(e) =>
+                                setNoteByProposal((prev) => ({ ...prev, [prop.id]: e.target.value }))
+                              }
+                              placeholder="یادداشت تحریریه (اختیاری)..."
+                              className="flex-1 min-w-[200px] px-3 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveChangeProposal(prop.id, 'approved')}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>تایید و اعمال</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveChangeProposal(prop.id, 'clarification_requested')}
+                              className="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-800 dark:text-amber-300 text-xs"
+                            >
+                              درخواست شفاف‌سازی
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveChangeProposal(prop.id, 'rejected')}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-200 text-red-700 text-xs"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>رد</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  {item.status === 'pending' && (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleResolveModeration(item.id, 'approved')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 text-white"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>تایید و انتشار جهانی</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleResolveModeration(item.id, 'rejected')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-700 text-white"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>رد کردن</span>
-                      </button>
-                    </div>
+                )}
+              </section>
+
+              {/* Moderation Queue & Taxonomy Proposals */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <section className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                  <h2 className="text-base font-bold">موجودیت‌ها و پیوندهای در انتظار بررسی</h2>
+                  {dashboard.moderationQueue.filter((m) => m.status === 'pending').length === 0 ? (
+                    <p className="text-xs text-stone-500">صف بررسی خالی است.</p>
+                  ) : (
+                    dashboard.moderationQueue
+                      .filter((m) => m.status === 'pending')
+                      .map((m) => (
+                        <div key={m.id} className="p-3 rounded-xl border border-stone-100 dark:border-slate-800 space-y-2">
+                          <div className="text-xs font-semibold">{m.title}</div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveModeration(m.id, 'approved')}
+                              className="px-3 py-1 rounded bg-emerald-700 text-white text-xs"
+                            >
+                              تایید
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveModeration(m.id, 'rejected')}
+                              className="px-3 py-1 rounded border border-red-200 text-red-600 text-xs"
+                            >
+                              رد
+                            </button>
+                          </div>
+                        </div>
+                      ))
                   )}
-                </li>
-              ))}
-            </ul>
+                </section>
+
+                <section className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                  <h2 className="text-base font-bold">پیشنهاد موضوعات جدید</h2>
+                  {dashboard.taxonomyProposals.filter((t) => t.status === 'pending').length === 0 ? (
+                    <p className="text-xs text-stone-500">پیشنهاد موضوع جدیدی در صف نیست.</p>
+                  ) : (
+                    dashboard.taxonomyProposals
+                      .filter((t) => t.status === 'pending')
+                      .map((t) => (
+                        <div key={t.id} className="p-3 rounded-xl border border-stone-100 dark:border-slate-800 space-y-2">
+                          <div className="text-xs font-semibold">
+                            {t.nameFa} ({t.nameEn}) · {formatDomainFa(t.domain)}
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveTaxonomy(t.id, 'approved')}
+                              className="px-3 py-1 rounded bg-emerald-700 text-white text-xs"
+                            >
+                              افزودن به موضوعات رسمی
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveTaxonomy(t.id, 'rejected')}
+                              className="px-3 py-1 rounded border border-red-200 text-red-600 text-xs"
+                            >
+                              رد
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                  )}
+                </section>
+              </div>
+            </div>
           )}
-        </div>
-      )}
 
-      {activeTab === 'kols' && (
-        <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4">
-          <h2 className="text-sm font-bold">پروفایل‌های تاییدنشده در انتظار ارتقا به دایرکتوری رسمی</h2>
-          {unverifiedKols.length === 0 ? (
-            <p className="text-xs text-[#57534E]">تمام متفکران فعلی تاییدشده هستند.</p>
-          ) : (
-            <ul className="space-y-3">
-              {unverifiedKols.map((p) => (
-                <li key={p.id} className="p-4 rounded-xl border border-[#E5E0D8] dark:border-[#1F2937] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="min-w-0">
-                    <div className="font-bold">{p.nameFa} ({p.name})</div>
-                    <div className="text-[#57534E] mt-0.5 break-words">{p.shortBioFa}</div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleVerifyKol(p.id, 'verified')}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white"
-                    >
-                      تایید رسمی
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleVerifyKol(p.id, 'rejected')}
-                      className="px-3 py-1.5 rounded-lg bg-rose-700 text-white"
-                    >
-                      رد کردن
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {activeTab === 'ingest' && (
-        <form
-          onSubmit={handleIngestSubmit}
-          className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-6 space-y-4"
-        >
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-            <h2 className="text-sm font-bold">
-              ورود و پردازش هوشمند محتوا با خط لوله Gemini ({dashboard.aiConfig.model})
-            </h2>
-          </div>
-          <p className="text-xs text-[#57534E] dark:text-[#9CA3AF]">
-            محتوای جدید را وارد کنید تا خلاصه ۲ تا ۴ جمله‌ای فارسی، نکات کلیدی، موضوعات و امتیاز اطمینان چندبعدی محاسبه شود.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="ing-author" className="block text-xs font-medium mb-1">متفکر منتسب</label>
-              <select
-                id="ing-author"
-                value={ingestAuthor}
-                onChange={(e) => setIngestAuthor(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+          {tab === 'entities' && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <form
+                onSubmit={handleCreateVerifiedEntity}
+                className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 h-fit"
               >
-                {people.slice(0, 60).map((p) => (
-                  <option key={p.id} value={p.id}>{p.nameFa} ({p.name})</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="ing-type" className="block text-xs font-medium mb-1">نوع محتوا</label>
-              <select
-                id="ing-type"
-                value={ingestType}
-                onChange={(e) => setIngestType(e.target.value as ContentType)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-              >
-                <option value="article">مقاله</option>
-                <option value="interview">مصاحبه</option>
-                <option value="tweet">توییت / رشته‌توییت</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="ing-role" className="block text-xs font-medium mb-1">نقش انتساب</label>
-              <select
-                id="ing-role"
-                value={ingestRole}
-                onChange={(e) => setIngestRole(e.target.value as AttributionRole)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-              >
-                <option value="author">نویسنده (Author)</option>
-                <option value="interview_guest">مهمان مصاحبه (Guest)</option>
-                <option value="interview_host">میزبان مصاحبه (Host)</option>
-                <option value="mentioned">فقط ذکر نام (Mentioned — رد می‌شود)</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="ing-url" className="block text-xs font-medium mb-1">نشانی اصلی منبع (URL)</label>
-              <input
-                id="ing-url"
-                dir="ltr"
-                required
-                value={ingestUrl}
-                onChange={(e) => setIngestUrl(e.target.value)}
-                placeholder="https://example.com/article"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-              />
-            </div>
-            <div>
-              <label htmlFor="ing-title" className="block text-xs font-medium mb-1">عنوان اصلی</label>
-              <input
-                id="ing-title"
-                dir="ltr"
-                value={ingestTitle}
-                onChange={(e) => setIngestTitle(e.target.value)}
-                placeholder="Original English or source title..."
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-              />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="ing-text" className="block text-xs font-medium mb-1">متن یا رونوشت منبع (اختیاری: در صورت خالی بودن از URL دریافت می‌شود)</label>
-            <textarea
-              id="ing-text"
-              rows={4}
-              value={ingestText}
-              onChange={(e) => setIngestText(e.target.value)}
-              placeholder="متن کامل مقاله یا رونوشت مصاحبه برای خلاصه‌سازی دقیق فارسی..."
-              className="w-full px-3 py-2 text-xs rounded-lg border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={ingesting}
-            className="px-5 py-2.5 rounded-lg text-xs font-semibold bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
-          >
-            {ingesting ? 'در حال پردازش با Gemini...' : 'اجرای خط لوله پردازش و خلاصه‌سازی'}
-          </button>
-        </form>
-      )}
-
-      {activeTab === 'sources' && (
-        <div className="bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl overflow-x-auto">
-          <table className="w-full text-right text-xs">
-            <thead className="border-b border-[#E5E0D8] dark:border-[#1F2937] text-[#57534E]">
-              <tr>
-                <th className="py-3 px-4">منبع</th>
-                <th className="py-3 px-4">نوع</th>
-                <th className="py-3 px-4">وضعیت</th>
-                <th className="py-3 px-4">دوره بررسی</th>
-                <th className="py-3 px-4">واترمارک شروع</th>
-                <th className="py-3 px-4">نرخ موفقیت</th>
-                <th className="py-3 px-4">عملیات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5E0D8]/60 dark:divide-[#1F2937]">
-              {sources.map((src) => (
-                <tr key={src.id}>
-                  <td className="py-3 px-4">
-                    <div className="font-semibold">{src.name}</div>
-                    {src.lastError && <div className="text-[11px] text-rose-600 mt-0.5">{src.lastError}</div>}
-                  </td>
-                  <td className="py-3 px-4">{src.sourceType}</td>
-                  <td className="py-3 px-4">{src.status === 'active' ? 'فعال' : 'متوقف'}</td>
-                  <td className="py-3 px-4 tabular-nums">هر {src.pollIntervalHours} ساعت</td>
-                  <td className="py-3 px-4 font-mono-tabular text-[11px]">{src.activationWatermarkDate.slice(0, 10)}</td>
-                  <td className="py-3 px-4 tabular-nums">{Math.round(src.successRate * 100)}٪</td>
-                  <td className="py-3 px-4">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSource(src)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E5E0D8] dark:border-[#374151]"
-                    >
-                      {src.status === 'active' ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                      <span>{src.status === 'active' ? 'توقف' : 'فعال‌سازی'}</span>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {activeTab === 'ai_ranking' && aiDraft && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <form
-            onSubmit={handleSaveAiConfig}
-            className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4 text-xs"
-          >
-            <h2 className="text-sm font-bold flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-blue-700" />
-              <span>مرکز کنترل هوش مصنوعی</span>
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="ai-model-inp" className="block mb-1">مدل فعال</label>
+                <h2 className="text-base font-bold flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-blue-700" />
+                  <span>ثبت موجودیت تاییدشده رسمی</span>
+                </h2>
+                <select
+                  value={newEntType}
+                  onChange={(e) => setNewEntType(e.target.value as UnifiedEntityType)}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                >
+                  <option value="person">متفکر / شخص</option>
+                  <option value="company">شرکت</option>
+                  <option value="research_lab">آزمایشگاه پژوهشی</option>
+                  <option value="investment_firm">شرکت سرمایه‌گذاری</option>
+                  <option value="fund">صندوق</option>
+                  <option value="institution">نهاد علمی</option>
+                </select>
                 <input
-                  id="ai-model-inp"
+                  type="text"
+                  required
+                  value={newEntNameFa}
+                  onChange={(e) => setNewEntNameFa(e.target.value)}
+                  placeholder="نام فارسی..."
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                />
+                <input
+                  type="text"
+                  required
                   dir="ltr"
-                  value={aiDraft.model}
-                  onChange={(e) => setAiDraft({ ...aiDraft, model: e.target.value })}
-                  className="w-full px-3 py-1.5 rounded border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                  value={newEntNameEn}
+                  onChange={(e) => setNewEntNameEn(e.target.value)}
+                  placeholder="English Name"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
                 />
-              </div>
-              <div>
-                <label htmlFor="ai-ver-inp" className="block mb-1">نسخه پرامپت</label>
                 <input
-                  id="ai-ver-inp"
+                  type="text"
+                  value={newEntTitleFa}
+                  onChange={(e) => setNewEntTitleFa(e.target.value)}
+                  placeholder="عنوان شغلی یا توضیح یک‌خطی..."
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                />
+                <input
+                  type="url"
                   dir="ltr"
-                  value={aiDraft.promptVersion}
-                  onChange={(e) => setAiDraft({ ...aiDraft, promptVersion: e.target.value })}
-                  className="w-full px-3 py-1.5 rounded border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                  value={newEntWebsite}
+                  onChange={(e) => setNewEntWebsite(e.target.value)}
+                  placeholder="https://official-website.com"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
                 />
-              </div>
-              <div>
-                <label htmlFor="ai-pub-th" className="block mb-1">آستانه انتشار خودکار</label>
-                <input
-                  id="ai-pub-th"
-                  type="number"
-                  step="0.05"
-                  min="0.5"
-                  max="1"
-                  value={aiDraft.autoPublishConfidenceThreshold}
-                  onChange={(e) =>
-                    setAiDraft({ ...aiDraft, autoPublishConfidenceThreshold: Number(e.target.value) })
-                  }
-                  className="w-full px-3 py-1.5 rounded border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
+                <textarea
+                  rows={2}
+                  value={newEntBioFa}
+                  onChange={(e) => setNewEntBioFa(e.target.value)}
+                  placeholder="شرح مختصر فارسی..."
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
                 />
-              </div>
-              <div>
-                <label htmlFor="ai-rev-th" className="block mb-1">آستانه نگهداری برای بررسی</label>
-                <input
-                  id="ai-rev-th"
-                  type="number"
-                  step="0.05"
-                  min="0.2"
-                  max="0.9"
-                  value={aiDraft.reviewConfidenceThreshold}
-                  onChange={(e) => setAiDraft({ ...aiDraft, reviewConfidenceThreshold: Number(e.target.value) })}
-                  className="w-full px-3 py-1.5 rounded border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="ai-sys-prompt" className="block mb-1">الگوی دستورالعمل خلاصه‌سازی فارسی</label>
-              <textarea
-                id="ai-sys-prompt"
-                rows={4}
-                value={aiDraft.systemPromptTemplate}
-                onChange={(e) => setAiDraft({ ...aiDraft, systemPromptTemplate: e.target.value })}
-                className="w-full px-3 py-1.5 rounded border border-[#E5E0D8] dark:border-[#374151] bg-[#F9F7F3] dark:bg-[#0B0F17]"
-              />
-            </div>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-blue-700 text-white font-semibold">
-              ذخیره پیکربندی AI
-            </button>
-          </form>
+                <button type="submit" className="w-full py-2 rounded-lg bg-blue-800 text-white text-xs font-medium">
+                  ثبت رسمی در پایگاه دانش
+                </button>
 
-          <div className="min-w-0 bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-xl p-5 space-y-4 text-xs">
-            <h2 className="text-sm font-bold flex items-center gap-1.5">
-              <Sliders className="w-4 h-4 text-blue-700" />
-              <span>تنظیم ضرایب الگوریتم رتبه‌بندی خوراک «برای شما»</span>
-            </h2>
-            {dashboard.rankingConfigs.map((rc) => (
-              <div key={rc.id} className="p-3.5 rounded-lg border border-[#E5E0D8] dark:border-[#1F2937] space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold">حوزه: {rc.domain}</span>
+                <div className="pt-4 border-t border-stone-100 dark:border-slate-800 space-y-2">
+                  <h3 className="text-xs font-bold flex items-center gap-1.5">
+                    <GitMerge className="w-3.5 h-3.5 text-amber-700" />
+                    <span>ادغام موجودیت تکراری</span>
+                  </h3>
+                  <select
+                    value={mergeSourceId}
+                    onChange={(e) => setMergeSourceId(e.target.value)}
+                    className="w-full px-2 py-1.5 text-xs rounded border border-stone-200 dark:border-slate-700 bg-transparent"
+                  >
+                    <option value="">موجودیت مبدأ (حذف‌شونده)...</option>
+                    {dashboard.entities.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.nameFa} ({e.verificationStatus})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={mergeTargetId}
+                    onChange={(e) => setMergeTargetId(e.target.value)}
+                    className="w-full px-2 py-1.5 text-xs rounded border border-stone-200 dark:border-slate-700 bg-transparent"
+                  >
+                    <option value="">موجودیت مقصد (نگه‌داشته‌شونده)...</option>
+                    {dashboard.entities.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.nameFa}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
-                    onClick={() => handleSaveRanking(rc)}
-                    className="text-blue-700 dark:text-blue-400 hover:underline font-medium"
+                    onClick={() => void handleMergeEntities()}
+                    className="w-full py-1.5 rounded-lg border border-amber-300 text-amber-800 dark:text-amber-300 text-xs"
                   >
-                    ذخیره ضرایب
+                    اجرای ادغام ایمن
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 tabular-nums">
-                  <span>اولویت شخصی: {rc.personalPriorityWeight}</span>
-                  <span>رتبه تحریریه: {rc.editorialPriorityWeight}</span>
-                  <span>مرتبط‌بودن موضوع: {rc.topicRelevanceWeight}</span>
-                  <span>کیفیت محتوا: {rc.contentQualityWeight}</span>
-                  <span>تازگی انتشار: {rc.recencyWeight}</span>
-                  <span>تطابق علاقه: {rc.interestMatchWeight}</span>
+              </form>
+
+              <div className="lg:col-span-2 bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                <h2 className="text-base font-bold">فهرست موجودیت‌ها ({dashboard.entities.length})</h2>
+                <div className="divide-y divide-stone-100 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
+                  {dashboard.entities.map((ent) => (
+                    <div key={ent.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-stone-900 dark:text-slate-100 truncate">
+                          {ent.nameFa} <span className="text-xs text-stone-400 font-normal">({ent.name})</span>
+                        </div>
+                        <div className="text-xs text-stone-500">
+                          {formatEntityTypeFa(ent.entityType)} · {ent.verificationStatus}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {ent.verificationStatus !== 'verified' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiFetch(`/api/v1/admin/entities/${ent.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ verificationStatus: 'verified' }),
+                              });
+                              void loadDashboard();
+                            }}
+                            className="px-2.5 py-1 rounded bg-emerald-700 text-white text-xs"
+                          >
+                            تایید رسمی
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+          )}
+
+          {tab === 'content' && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <form
+                onSubmit={handleIngestContent}
+                className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 h-fit"
+              >
+                <h2 className="text-base font-bold flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-blue-700" />
+                  <span>خلاصه‌سازی و ورود محتوا با هوش مصنوعی</span>
+                </h2>
+                <input
+                  type="url"
+                  required
+                  dir="ltr"
+                  value={ingestUrl}
+                  onChange={(e) => setIngestUrl(e.target.value)}
+                  placeholder="https://example.com/article"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                />
+                <select
+                  value={ingestAuthorId}
+                  onChange={(e) => setIngestAuthorId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                >
+                  {dashboard.entities.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.nameFa} ({e.name})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={ingestTitle}
+                  onChange={(e) => setIngestTitle(e.target.value)}
+                  placeholder="عنوان اصلی (اختیاری)"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                />
+                <textarea
+                  rows={4}
+                  value={ingestText}
+                  onChange={(e) => setIngestText(e.target.value)}
+                  placeholder="متن خام برای پردازش دقیق‌تر (در صورت خالی بودن از نشانی واکشی می‌شود)..."
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-stone-200 dark:border-slate-700 bg-transparent"
+                />
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={ingestFetchUrl}
+                    onChange={(e) => setIngestFetchUrl(e.target.checked)}
+                  />
+                  <span>دریافت خودکار متن از نشانی منبع</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={ingesting}
+                  className="w-full py-2.5 rounded-lg bg-blue-800 text-white text-xs font-medium disabled:opacity-60"
+                >
+                  {ingesting ? 'در حال پردازش...' : 'اجرای پردازش و ثبت'}
+                </button>
+              </form>
+
+              <div className="lg:col-span-2 bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                <h2 className="text-base font-bold">آخرین مطالب پایگاه دانش ({dashboard.contentItems.length})</h2>
+                <div className="divide-y divide-stone-100 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
+                  {dashboard.contentItems.map((ci) => (
+                    <div key={ci.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-stone-900 dark:text-slate-100 truncate">
+                          {ci.persianTitle}
+                        </div>
+                        <div className="text-xs text-stone-500">
+                          {ci.authorNameFa} · اطمینان {Math.round(ci.confidenceScore * 100)}٪ · وضعیت: {ci.publicationStatus}
+                        </div>
+                      </div>
+                      <select
+                        value={ci.publicationStatus}
+                        onChange={async (e) => {
+                          await apiFetch(`/api/v1/admin/content/${ci.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ publicationStatus: e.target.value }),
+                          });
+                          void loadDashboard();
+                        }}
+                        className="px-2 py-1 text-xs rounded border border-stone-200 dark:border-slate-700 bg-transparent shrink-0"
+                      >
+                        <option value="published">منتشرشده</option>
+                        <option value="review">نیازمند بازبینی</option>
+                        <option value="rejected">ردشده</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'config' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <section className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+                <h2 className="text-base font-bold flex items-center gap-1.5">
+                  <Database className="w-4 h-4 text-blue-700" />
+                  <span>منابع پایش ({dashboard.sources.length})</span>
+                </h2>
+                <div className="divide-y divide-stone-100 dark:divide-slate-800">
+                  {dashboard.sources.map((src) => (
+                    <div key={src.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <div className="text-xs">
+                        <div className="font-semibold text-stone-900 dark:text-slate-100">{src.name}</div>
+                        <div className="text-stone-500">
+                          {src.source_type} · هر {src.poll_interval_hours} ساعت
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiFetch(`/api/v1/admin/sources/${src.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: src.status === 'active' ? 'paused' : 'active' }),
+                          });
+                          void loadDashboard();
+                        }}
+                        className={`px-2.5 py-1 rounded text-xs border ${
+                          src.status === 'active'
+                            ? 'border-emerald-200 text-emerald-700'
+                            : 'border-stone-200 text-stone-500'
+                        }`}
+                      >
+                        {src.status === 'active' ? 'فعال' : 'متوقف'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+                <h2 className="text-base font-bold flex items-center gap-1.5">
+                  <Cpu className="w-4 h-4 text-blue-700" />
+                  <span>پیکربندی هوش مصنوعی و سلامت سامانه</span>
+                </h2>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-lg bg-stone-50 dark:bg-slate-900">
+                    مدل هوش مصنوعی: <strong dir="ltr">{dashboard.aiConfig.model}</strong>
+                  </div>
+                  <div className="p-3 rounded-lg bg-stone-50 dark:bg-slate-900">
+                    کلید Gemini:{' '}
+                    <strong>{dashboard.diagnostics.geminiApiConfigured ? 'متصل' : 'Fallback محلی'}</strong>
+                  </div>
+                  <div className="p-3 rounded-lg bg-stone-50 dark:bg-slate-900">
+                    محیط اجرا: <strong dir="ltr">{dashboard.diagnostics.nodeEnv}</strong>
+                  </div>
+                  <div className="p-3 rounded-lg bg-stone-50 dark:bg-slate-900">
+                    Session Secret: <strong>{dashboard.diagnostics.sessionSecretConfigured ? 'امن' : 'پیش‌فرض توسعه'}</strong>
+                  </div>
+                </div>
+                <div className="text-xs text-stone-500">
+                  آخرین رویدادهای ممیزی ({dashboard.auditLogs.length}):{' '}
+                  {dashboard.auditLogs
+                    .slice(0, 4)
+                    .map((a) => a.action)
+                    .join(' · ')}
+                </div>
+              </section>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
-}
+};

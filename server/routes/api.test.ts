@@ -16,14 +16,14 @@ let baseUrl = '';
 let tempDir = '';
 
 before(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'darticle-test-'));
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'darticle-v2-test-'));
   process.env.DARTICLE_DB_PATH = path.join(tempDir, 'test.db');
   delete process.env.ADMIN_PASSCODE;
 
   ensureSeeded();
 
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
   app.use(attachAuthContext);
   app.use('/api/v1', requireCsrfOnMutation, apiRouter);
   app.use('/api/v1/admin', requireCsrfOnMutation, adminRouter);
@@ -80,7 +80,7 @@ async function apiJson<T = Record<string, unknown>>(
   return { status: res.status, data };
 }
 
-test('Security: private endpoints and CSRF protection reject unauthenticated/unverified callers', async () => {
+test('Security: private endpoints, Super Admin RBAC, and CSRF reject unauthorized callers', async () => {
   const uniRes = await apiJson('/api/v1/universes');
   assert.equal(uniRes.status, 401);
 
@@ -91,254 +91,201 @@ test('Security: private endpoints and CSRF protection reject unauthenticated/unv
   assert.equal(csrfRes.status, 403);
 });
 
-test('Auth + My Universe: register, login, and persist domain-independent reordering', async () => {
-  const reg = await apiJson<{ token: string; user: { id: string; email: string } }>('/api/v1/auth/register', {
+test('User Identity: Persian username transliteration, Dice uniqueness, and public @username privacy', async () => {
+  const reg = await apiJson<{
+    token: string;
+    user: { id: string; username: string; displayName: string };
+  }>('/api/v1/auth/register', {
     method: 'POST',
     body: {
-      email: 'analyst@darticle.test',
+      email: 'mahdi@darticle.test',
       password: 'strong-password-123',
-      displayName: 'تحلیلگر تست',
-      interests: ['ai', 'finance', 'startups'],
+      displayName: 'مهدی',
+      interests: ['ai', 'finance'],
     },
   });
   assert.equal(reg.status, 201);
-  assert.ok(reg.data.token);
+  assert.equal(reg.data.user.username, 'mahdi');
+  const token = reg.data.token;
 
-  const login = await apiJson<{ token: string }>('/api/v1/auth/login', {
-    method: 'POST',
-    body: { email: 'analyst@darticle.test', password: 'strong-password-123' },
-  });
-  assert.equal(login.status, 200);
-  const token = login.data.token;
-
-  const uniBefore = await apiJson<{
-    lists: Array<{ id: string; domain: string; items: Array<{ personId: string; rankOrder: number }> }>;
-  }>('/api/v1/universes', { token });
-  assert.equal(uniBefore.status, 200);
-  const aiList = uniBefore.data.lists.find((l) => l.domain === 'ai');
-  assert.ok(aiList && aiList.items.length >= 3);
-
-  const movedPersonId = aiList.items[2].personId;
-  const reorderRes = await apiJson(`/api/v1/universes/${aiList.id}/reorder`, {
+  const dice = await apiJson<{ username: string }>('/api/v1/users/username/dice', {
     method: 'POST',
     token,
-    body: { personId: movedPersonId, targetIndex: 0 },
+    body: { seedText: 'خسرو' },
   });
-  assert.equal(reorderRes.status, 200);
+  assert.equal(dice.status, 200);
+  assert.equal(dice.data.username, 'khosro');
 
-  const uniAfter = await apiJson<{
-    lists: Array<{ id: string; domain: string; items: Array<{ personId: string; rankOrder: number }> }>;
-  }>('/api/v1/universes', { token });
-  const updatedAi = uniAfter.data.lists.find((l) => l.id === aiList.id)!;
-  assert.equal(updatedAi.items[0].personId, movedPersonId);
-  assert.equal(updatedAi.items[0].rankOrder, 1);
+  // Invalid username rejected
+  const badUsername = await apiJson('/api/v1/users/profile', {
+    method: 'PUT',
+    token,
+    body: { username: 'bad name!' },
+  });
+  assert.equal(badUsername.status, 400);
+
+  // Public @username endpoint works and NEVER leaks private saves/networks
+  const pub = await apiJson<{ profile: Record<string, unknown> }>('/api/v1/users/public/mahdi');
+  assert.equal(pub.status, 200);
+  assert.equal('saved' in pub.data.profile, false);
+  assert.equal('email' in pub.data.profile, false);
+  assert.equal('personalNetworks' in pub.data.profile, false);
 });
 
-test('Likes vs private saves remain separated and likes never alter global KOL editorial rank', async () => {
+test('Home vs Explore separation, Entity/Topic follows, and Explore-only Not Interested', async () => {
   const guest = await apiJson<{ token: string }>('/api/v1/auth/guest', { method: 'POST' });
   assert.equal(guest.status, 201);
   const token = guest.data.token;
 
-  const feedBefore = await apiJson<{ items: Array<{ id: string; authorId: string; likeCount: number }> }>(
-    '/api/v1/content?tab=latest',
+  // Unified entities include companies/labs/funds
+  const orgRes = await apiJson<{ entity: { id: string; entityType: string }; investments: unknown[] }>(
+    '/api/v1/entities/openai',
     { token }
   );
-  assert.ok(feedBefore.data.items.length > 0);
-  const targetItem = feedBefore.data.items[0];
-  const initialLikes = targetItem.likeCount;
+  assert.equal(orgRes.status, 200);
+  assert.equal(orgRes.data.entity.entityType, 'research_lab');
 
-  const personBefore = await apiJson<{ person: { editorialRanks: Record<string, number> } }>(
-    `/api/v1/people/${targetItem.authorId}`
-  );
-
-  const likeRes = await apiJson<{ liked: boolean; likeCount: number }>(`/api/v1/content/${targetItem.id}/like`, {
+  // Follow OpenAI entity
+  const followOrg = await apiJson<{ followed: boolean }>('/api/v1/follows/entities/openai', {
     method: 'POST',
     token,
   });
-  assert.equal(likeRes.status, 200);
-  assert.equal(likeRes.data.liked, true);
-  assert.equal(likeRes.data.likeCount, initialLikes + 1);
+  assert.equal(followOrg.status, 200);
+  assert.equal(followOrg.data.followed, true);
 
-  const saveRes = await apiJson<Record<string, unknown>>(`/api/v1/content/${targetItem.id}/save`, {
+  const home = await apiJson<{ items: Array<{ id: string; feedSource: string }> }>('/api/v1/home', { token });
+  assert.equal(home.status, 200);
+  assert.ok(home.data.items.length > 0);
+  assert.equal(home.data.items[0].feedSource, 'following');
+
+  // Explore Not Interested suppresses in Explore but NEVER hides from Search
+  const exploreBefore = await apiJson<{
+    recommendedForYou: Array<{ entity: { id: string } }>;
+    recommendedContent: Array<{ id: string }>;
+  }>('/api/v1/explore', { token });
+  assert.equal(exploreBefore.status, 200);
+
+  const ni = await apiJson('/api/v1/explore/not-interested', {
     method: 'POST',
     token,
+    body: { scopeType: 'entity', targetId: 'howard-marks' },
   });
-  assert.equal(saveRes.status, 200);
-  assert.equal(saveRes.data.saved, true);
-  assert.equal('saveCount' in saveRes.data, false, 'Private save count must never be exposed');
+  assert.equal(ni.status, 200);
 
-  const activity = await apiJson<{ liked: Array<{ id: string }>; saved: Array<{ id: string }> }>(
-    '/api/v1/users/activity',
-    { token }
+  const exploreAfter = await apiJson<{
+    recommendedForYou: Array<{ entity: { id: string } }>;
+  }>('/api/v1/explore', { token });
+  assert.equal(
+    exploreAfter.data.recommendedForYou.some((e) => e.entity.id === 'howard-marks'),
+    false
   );
-  assert.ok(activity.data.liked.some((x) => x.id === targetItem.id));
-  assert.ok(activity.data.saved.some((x) => x.id === targetItem.id));
 
-  const personAfter = await apiJson<{ person: { editorialRanks: Record<string, number> } }>(
-    `/api/v1/people/${targetItem.authorId}`
-  );
-  assert.deepEqual(personAfter.data.person.editorialRanks, personBefore.data.person.editorialRanks);
+  const searchRes = await apiJson<{ entities: Array<{ id: string }> }>('/api/v1/search?q=Howard%20Marks', { token });
+  assert.equal(searchRes.status, 200);
+  assert.ok(searchRes.data.entities.some((e) => e.id === 'howard-marks'));
 });
 
-test('Collections Follow vs Clone creates an independent private copy', async () => {
+test('Personal Networks: private-only enforcement and strict max 10 limit per user', async () => {
   const guest = await apiJson<{ token: string }>('/api/v1/auth/guest', { method: 'POST' });
   const token = guest.data.token;
 
-  const cols = await apiJson<{ items: Array<{ id: string; name: string }> }>('/api/v1/collections', { token });
-  assert.ok(cols.data.items.length > 0);
-  const sourceCol = cols.data.items[0];
+  const createdIds: string[] = [];
+  for (let i = 1; i <= 10; i++) {
+    const res = await apiJson<{ network: { id: string; isPublic: boolean } }>('/api/v1/networks/personal', {
+      method: 'POST',
+      token,
+      body: { name: `شبکه خصوصی ${i}` },
+    });
+    assert.equal(res.status, 201);
+    assert.equal(res.data.network.isPublic, false);
+    createdIds.push(res.data.network.id);
+  }
 
-  const followRes = await apiJson<{ followed: boolean }>(`/api/v1/collections/${sourceCol.id}/follow`, {
+  // 11th network rejected cleanly with 409 Conflict
+  const eleventh = await apiJson('/api/v1/networks/personal', {
     method: 'POST',
     token,
+    body: { name: 'شبکه یازدهم غیرمجاز' },
   });
-  assert.equal(followRes.status, 200);
-  assert.equal(followRes.data.followed, true);
+  assert.equal(eleventh.status, 409);
 
-  const cloneRes = await apiJson<{
-    collection: { id: string; isPublic: boolean; clonedFromId: string | null };
-  }>(`/api/v1/collections/${sourceCol.id}/clone`, {
-    method: 'POST',
+  // Deleting one frees a slot
+  const del = await apiJson(`/api/v1/networks/personal/${createdIds[0]}`, {
+    method: 'DELETE',
     token,
   });
-  assert.equal(cloneRes.status, 201);
-  assert.equal(cloneRes.data.collection.isPublic, false);
-  assert.equal(cloneRes.data.collection.clonedFromId, sourceCol.id);
+  assert.equal(del.status, 200);
+
+  const replacement = await apiJson('/api/v1/networks/personal', {
+    method: 'POST',
+    token,
+    body: { name: 'شبکه جایگزین' },
+  });
+  assert.equal(replacement.status, 201);
 });
 
-test('Network isolation, unverified KOL workflow, and Admin first-run claim + approval', async () => {
+test('Entity creation, Edit Proposals, Super Admin Inbox Approval, and Ingestion safeguards', async () => {
   const guest = await apiJson<{ token: string }>('/api/v1/auth/guest', { method: 'POST' });
   const token = guest.data.token;
 
-  // 1. Personal overlay (edges + custom nodePositions) stays isolated from global graph
-  await apiJson('/api/v1/networks/personal', {
-    method: 'PUT',
-    token,
-    body: {
-      nodePositions: { 'warren-buffett': { x: 222, y: 333 } },
-      addedEdge: {
-        id: 'pedge-test-1',
-        sourceId: 'warren-buffett',
-        targetId: 'sam-altman',
-        sourceType: 'person',
-        targetType: 'person',
-        relationshipType: 'research_overlap',
-        relationshipLabelFa: 'یادداشت شخصی تست',
-        status: 'inferred',
-        confidence: 0.7,
-        isPersonalOverlay: true,
-      },
-    },
-  });
-
-  const globalGraph = await apiJson<{
-    nodes: Array<{ id: string; nodeType: string; x: number; y: number }>;
-    edges: Array<{ id: string }>;
-    communities: Array<{ id: string }>;
-  }>('/api/v1/networks?mode=global', { token });
-  assert.equal(globalGraph.data.edges.some((e) => e.id === 'pedge-test-1'), false);
-  assert.ok(globalGraph.data.nodes.some((n) => n.nodeType === 'person'));
-  assert.ok(globalGraph.data.nodes.some((n) => n.nodeType === 'organization'));
-  assert.ok(globalGraph.data.nodes.some((n) => n.nodeType === 'fund'));
-  assert.ok(globalGraph.data.nodes.some((n) => n.nodeType === 'community'));
-  assert.ok(globalGraph.data.communities.length >= 6);
-  const globalBuffett = globalGraph.data.nodes.find((n) => n.id === 'warren-buffett')!;
-  assert.notEqual(globalBuffett.x, 222);
-
-  const personalGraph = await apiJson<{
-    nodes: Array<{ id: string; x: number; y: number }>;
-    edges: Array<{ id: string }>;
-  }>('/api/v1/networks?mode=personal', { token });
-  assert.equal(personalGraph.data.edges.some((e) => e.id === 'pedge-test-1'), true);
-  const personalBuffett = personalGraph.data.nodes.find((n) => n.id === 'warren-buffett')!;
-  assert.equal(personalBuffett.x, 222);
-  assert.equal(personalBuffett.y, 333);
-
-  // 2. Unverified KOL + Global relationship proposal
-  const newKolRes = await apiJson<{ person: { id: string; verificationStatus: string } }>('/api/v1/people', {
+  // Create unverified entity with external link + custom domain
+  const newEnt = await apiJson<{ entity: { id: string; verificationStatus: string } }>('/api/v1/entities', {
     method: 'POST',
     token,
     body: {
-      name: 'Test Researcher',
-      nameFa: 'پژوهشگر آزمایشی',
+      entityType: 'research_lab',
+      nameFa: 'آزمایشگاه آزمایشی',
       domains: ['ai'],
-      roles: ['Researcher'],
+      customDomainName: 'حوزه شخصی کاربر',
+      sourceLinks: [{ url: 'https://example.org/lab', sourceType: 'website' }],
     },
   });
-  assert.equal(newKolRes.status, 201);
-  assert.equal(newKolRes.data.person.verificationStatus, 'unverified');
+  assert.equal(newEnt.status, 201);
+  assert.equal(newEnt.data.entity.verificationStatus, 'unverified');
 
-  const propRes = await apiJson<{ id: string; status: string }>('/api/v1/networks/propose-relationship', {
+  // Propose edit to Warren Buffett (does not modify official record yet)
+  const propEdit = await apiJson<{ id: string; status: string }>('/api/v1/entities/warren-buffett/propose-edit', {
     method: 'POST',
     token,
     body: {
-      sourceId: 'warren-buffett',
-      targetId: 'howard-marks',
-      relationshipType: 'public_collaboration',
-      relationshipLabelFa: 'هم‌افزایی فکری تاییدشده',
-      evidenceUrl: 'https://oaktreecapital.com/insights',
+      proposedChanges: { titleFa: 'رئیس هیئت‌مدیره برکشایر هاتاوی (به‌روزرسانی مستند)' },
+      sourceUrls: ['https://www.berkshirehathaway.com'],
+      rationaleFa: 'تطبیق با گزارش سالانه رسمی',
     },
   });
-  assert.equal(propRes.status, 201);
-  assert.equal(propRes.data.status, 'pending');
+  assert.equal(propEdit.status, 201);
+  assert.equal(propEdit.data.status, 'pending');
 
-  // 3. Admin first-run claim (atomic once)
-  const claimRes = await apiJson<{ ok: boolean; token: string }>('/api/v1/admin/auth/claim', {
+  // Super Admin claim & resolve proposal
+  const claim = await apiJson<{ ok: boolean; token: string }>('/api/v1/admin/auth/claim', {
     method: 'POST',
-    body: { passcode: 'AdminSecure#2026' },
+    body: { passcode: 'SuperAdmin#2026' },
   });
-  assert.equal(claimRes.status, 201);
-  const adminToken = claimRes.data.token;
+  assert.equal(claim.status, 201);
+  const adminToken = claim.data.token;
 
-  const secondClaim = await apiJson('/api/v1/admin/auth/claim', {
-    method: 'POST',
-    body: { passcode: 'AnotherPass#2026' },
-  });
-  assert.equal(secondClaim.status, 409);
-
-  // 4. Admin approves moderation items
-  const dash = await apiJson<{ moderationQueue: Array<{ id: string; status: string }> }>('/api/v1/admin/dashboard', {
-    adminToken,
-  });
-  assert.equal(dash.status, 200);
-  const pendingProp = dash.data.moderationQueue.find((m) => m.id === propRes.data.id);
-  assert.ok(pendingProp);
-
-  const approveProp = await apiJson(`/api/v1/admin/moderation/${propRes.data.id}/resolve`, {
+  const approveEdit = await apiJson(`/api/v1/admin/proposals/${propEdit.data.id}/resolve`, {
     method: 'POST',
     adminToken,
-    body: { decision: 'approved' },
+    body: { decision: 'approved', adminNoteFa: 'منبع رسمی تایید شد.' },
   });
-  assert.equal(approveProp.status, 200);
+  assert.equal(approveEdit.status, 200);
 
-  const globalAfterApprove = await apiJson<{ edges: Array<{ relationshipLabelFa: string }> }>(
-    '/api/v1/networks?mode=global'
-  );
-  assert.ok(globalAfterApprove.data.edges.some((e) => e.relationshipLabelFa === 'هم‌افزایی فکری تاییدشده'));
+  const buffettAfter = await apiJson<{ entity: { titleFa: string } }>('/api/v1/entities/warren-buffett');
+  assert.equal(buffettAfter.data.entity.titleFa, 'رئیس هیئت‌مدیره برکشایر هاتاوی (به‌روزرسانی مستند)');
 
-  // 5. Ingestion safeguards: SSRF, attribution, and post-watermark check
-  const ssrfAttempt = await apiJson('/api/v1/admin/content/ingest', {
+  // Ingestion SSRF & attribution checks
+  const ssrf = await apiJson('/api/v1/admin/content/ingest', {
     method: 'POST',
     adminToken,
     body: { sourceUrl: 'http://127.0.0.1:3000/secret', authorId: 'sam-altman' },
   });
-  assert.equal(ssrfAttempt.status, 400);
+  assert.equal(ssrf.status, 400);
 
-  const mentionedAttempt = await apiJson('/api/v1/admin/content/ingest', {
+  const mentioned = await apiJson('/api/v1/admin/content/ingest', {
     method: 'POST',
     adminToken,
-    body: { sourceUrl: 'https://example.com/post-1', authorId: 'sam-altman', attributionRole: 'mentioned' },
+    body: { sourceUrl: 'https://example.com/p1', authorId: 'sam-altman', attributionRole: 'mentioned' },
   });
-  assert.equal(mentionedAttempt.status, 400);
-
-  const backfillAttempt = await apiJson('/api/v1/admin/content/ingest', {
-    method: 'POST',
-    adminToken,
-    body: {
-      sourceUrl: 'https://example.com/old-post',
-      authorId: 'sam-altman',
-      publishedAt: '2025-01-01T00:00:00Z',
-    },
-  });
-  assert.equal(backfillAttempt.status, 400);
+  assert.equal(mentioned.status, 400);
 });

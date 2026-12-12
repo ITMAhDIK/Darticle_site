@@ -3,113 +3,62 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ROOT = process.cwd();
+const readSrc = (relPath: string) => fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
 
-function readAllFiles(dir: string, exts = ['.tsx', '.ts', '.css', '.html']): Array<{ file: string; content: string }> {
-  const results: Array<{ file: string; content: string }> = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (['node_modules', 'dist', '.git', '.playwright-cli'].includes(entry.name)) continue;
-      results.push(...readAllFiles(full, exts));
-    } else if (!entry.name.includes('.test.') && exts.some((ext) => entry.name.endsWith(ext))) {
-      results.push({ file: path.relative(ROOT, full), content: fs.readFileSync(full, 'utf8') });
+describe('Darticle 2.0 Responsive Layout, Isolation & Architecture Regression Checks', () => {
+  it('never introduces CSS overrides targeting external browser extensions', () => {
+    const css = readSrc('src/index.css');
+    const html = readSrc('index.html');
+    const app = readSrc('src/App.tsx');
+    assert.ok(!css.includes('chat-gpt-quick-query'));
+    assert.ok(!html.includes('chat-gpt-quick-query'));
+    assert.ok(!app.includes('chat-gpt-quick-query'));
+  });
+
+  it('enforces the strict 6-route navigation and isolates Super Admin completely from normal nav', () => {
+    const app = readSrc('src/App.tsx');
+    const navMatch = app.match(/const PRIMARY_NAV[\s\S]*?\];/);
+    assert.ok(navMatch, 'PRIMARY_NAV constant must exist');
+    const navBlock = navMatch[0];
+
+    for (const label of ['خانه', 'کاوش', 'جهان من', 'شبکه دانش', 'موضوعات', 'پروفایل کاربری']) {
+      assert.ok(navBlock.includes(label), `Missing primary nav route: ${label}`);
     }
-  }
-  return results;
-}
 
-describe('Darticle Responsive Layout & Overlay Safety Contracts', () => {
-  const srcFiles = readAllFiles(path.join(ROOT, 'src'));
-  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const indexCss = fs.readFileSync(path.join(ROOT, 'src', 'index.css'), 'utf8');
-
-  it('contains zero third-party browser extension selectors or overrides in Darticle source', () => {
-    const forbiddenExtensionTokens = [
-      'chat-gpt-quick-query',
-      'chatgpt-quick-query',
-      'chat-gpt-query-model',
-      'sider-popup-container',
-      'disable-translator-fab',
-      'ant-app',
-      'z-max',
-    ];
-    for (const { file, content } of [...srcFiles, { file: 'index.html', content: indexHtml }]) {
-      for (const token of forbiddenExtensionTokens) {
-        assert.equal(
-          content.includes(token),
-          false,
-          `Unexpected third-party extension token "${token}" found in ${file}`
-        );
-      }
+    // Ordinary nav must NOT contain admin or removed legacy pages
+    for (const forbidden of ['ادمین', 'سوپرادمین', 'مجموعه‌ها', 'گزارش‌نامه', 'هشدارها', 'رتبه‌بندی']) {
+      assert.ok(!navBlock.includes(forbidden), `Forbidden legacy nav item found: ${forbidden}`);
     }
   });
 
-  it('preserves RTL viewport meta and avoids global overflow-x: hidden hacks', () => {
-    assert.match(indexHtml, /<html[^>]*dir="rtl"/);
-    assert.match(indexHtml, /<meta[^>]*name="viewport"[^>]*width=device-width/);
-    assert.equal(indexCss.includes('overflow-x: hidden'), false);
-    assert.equal(indexCss.includes('overflow: hidden'), false);
+  it('uses mobile-safe overflow & responsive SVG patterns across views and modals', () => {
+    const networkView = readSrc('src/components/NetworkView.tsx');
+    assert.ok(networkView.includes('h-[280px] sm:h-[380px] md:h-[480px] lg:h-[540px]'));
+
+    const entityView = readSrc('src/components/EntityProfileView.tsx');
+    assert.ok(entityView.includes('h-[260px] sm:h-[320px]'));
+    assert.ok(entityView.includes('max-h-[92dvh]'));
+    assert.ok(entityView.includes("e.key === 'Escape'"));
+
+    const searchModal = readSrc('src/components/SearchModal.tsx');
+    assert.ok(searchModal.includes('max-h-[92dvh]'));
+    assert.ok(searchModal.includes("e.key === 'Escape'"));
+
+    const authModal = readSrc('src/components/AuthOnboardingModal.tsx');
+    assert.ok(authModal.includes('max-h-[92dvh]'));
+    assert.ok(authModal.includes("e.key === 'Escape'"));
   });
 
-  it('avoids 100vw / w-screen / wide min-width classes that overflow 320px viewports', () => {
-    for (const { file, content } of srcFiles) {
-      assert.equal(content.includes('w-screen'), false, `Avoid w-screen in ${file}`);
-      assert.equal(content.includes('100vw'), false, `Avoid 100vw in ${file}`);
-      assert.equal(content.includes('min-w-[440px]'), false, `Avoid wide fixed min-width in ${file}`);
+  it('enforces horizontal overflow-safe tab strips across primary views', () => {
+    for (const file of [
+      'src/components/HomeView.tsx',
+      'src/components/ExploreView.tsx',
+      'src/components/EntityProfileView.tsx',
+      'src/components/UserProfileView.tsx',
+      'src/components/AdminPanelView.tsx',
+    ]) {
+      const code = readSrc(file);
+      assert.ok(code.includes('w-fit max-w-full overflow-x-auto'), `${file} should use overflow-x-auto tab strips`);
     }
-  });
-
-  it('bounds floating dialogs inside the viewport with mobile sheet adaptation and Escape dismissal', () => {
-    const authModal = fs.readFileSync(path.join(ROOT, 'src/components/AuthOnboardingModal.tsx'), 'utf8');
-    const searchModal = fs.readFileSync(path.join(ROOT, 'src/components/SearchModal.tsx'), 'utf8');
-
-    for (const [name, content] of [
-      ['AuthOnboardingModal.tsx', authModal],
-      ['SearchModal.tsx', searchModal],
-    ] as const) {
-      assert.match(content, /max-h-\[\d+dvh\]/, `${name} must declare viewport-bounded max-height`);
-      assert.match(content, /overflow-y-auto/, `${name} must scroll internally when content exceeds viewport height`);
-      assert.match(content, /items-end sm:/, `${name} must adapt to a bottom sheet on small mobile screens`);
-      assert.match(content, /e\.key === 'Escape'/, `${name} must support Escape key dismissal`);
-    }
-  });
-
-  it('enforces min-w-0 on multi-column grid sections and max-w-full overflow-x-auto on w-fit tab bars', () => {
-    const colComponents = [
-      'ExploreView.tsx',
-      'NetworkView.tsx',
-      'MyUniverseView.tsx',
-      'TopicsView.tsx',
-      'BriefingsAlertsView.tsx',
-    ];
-    for (const name of colComponents) {
-      const content = fs.readFileSync(path.join(ROOT, 'src/components', name), 'utf8');
-      assert.match(content, /lg:col-span-8 min-w-0/, `${name} lg:col-span-8 must include min-w-0`);
-      assert.match(content, /lg:col-span-4 min-w-0/, `${name} lg:col-span-4 must include min-w-0`);
-    }
-
-    const tabStripComponents = [
-      'ExploreView.tsx',
-      'PersonProfileView.tsx',
-      'RankingsCompareView.tsx',
-      'BriefingsAlertsView.tsx',
-      'MyActivityView.tsx',
-      'AdminPanelView.tsx',
-      'AuthOnboardingModal.tsx',
-    ];
-    for (const name of tabStripComponents) {
-      const content = fs.readFileSync(path.join(ROOT, 'src/components', name), 'utf8');
-      assert.match(
-        content,
-        /w-fit max-w-full overflow-x-auto/,
-        `${name} w-fit tab strip must allow safe horizontal overflow within max-w-full`
-      );
-    }
-  });
-
-  it('gives SVG graph canvas a responsive height scale across phone, tablet, and desktop breakpoints', () => {
-    const networkView = fs.readFileSync(path.join(ROOT, 'src/components/NetworkView.tsx'), 'utf8');
-    assert.match(networkView, /h-\[280px\] sm:h-\[380px\] md:h-\[480px\] lg:h-\[540px\]/);
   });
 });

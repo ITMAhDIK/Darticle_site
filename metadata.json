@@ -1,8 +1,6 @@
 {
-  "name": "Darticle — پلتفرم هوش دانش و متفکران",
-  "description": "پلتفرم هوش مصنوعی برای گردآوری، خلاصه‌سازی فارسی، تحلیل موضوعی و شبکه دانش متفکران برتر حوزه‌های بازارهای مالی، هوش مصنوعی و استارتاپ‌ها.",
+  "name": "Darticle | دارتیکل",
+  "description": "پلتفرم هوش دانش، تحلیل موضوعی و شبکه دانش متفکران و سازمان‌های برتر فناوری، هوش مصنوعی و بازارهای مالی.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

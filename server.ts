@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
@@ -9,17 +10,67 @@ import { attachAuthContext, requireCsrfOnMutation } from './server/middleware/au
 import { apiRouter } from './server/routes/api';
 import { adminRouter } from './server/routes/adminApi';
 
+function buildCorsOriginSet(): Set<string> {
+  const raw = process.env.CORS_ALLOWED_ORIGINS || '';
+  const origins = raw
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return new Set(origins);
+}
+
 async function startServer() {
   ensureSeeded();
 
   const app = express();
   const httpServer = http.createServer(app);
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '1mb' }));
+
+  const allowedOrigins = buildCorsOriginSet();
+  app.use((req, res, next) => {
+    const origin = req.headers.origin?.replace(/\/+$/, '');
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type,Authorization,X-Requested-With,x-admin-token'
+      );
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  app.use(express.json({ limit: '4mb' }));
   app.use(attachAuthContext);
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'darticle', timestamp: new Date().toISOString() });
+  });
+
+  const avatarDir = path.resolve(process.cwd(), 'data', 'uploads', 'avatars');
+  if (!fs.existsSync(avatarDir)) {
+    fs.mkdirSync(avatarDir, { recursive: true });
+  }
+  app.get('/api/v1/uploads/avatars/:filename', (req, res) => {
+    const safeName = path.basename(req.params.filename);
+    if (!/^[a-zA-Z0-9._-]+$/.test(safeName)) {
+      res.status(400).json({ error: 'نام فایل نامعتبر است.' });
+      return;
+    }
+    const fullPath = path.join(avatarDir, safeName);
+    if (!fullPath.startsWith(avatarDir) || !fs.existsSync(fullPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.sendFile(fullPath);
   });
 
   app.use('/api/v1', requireCsrfOnMutation, apiRouter);
@@ -29,6 +80,7 @@ async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
+    app.use('/Darticle_site', express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
@@ -46,7 +98,7 @@ async function startServer() {
     app.use(viteServer.middlewares);
   }
 
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Darticle server listening on http://localhost:${PORT}`);
   });

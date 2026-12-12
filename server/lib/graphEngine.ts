@@ -1,5 +1,5 @@
 import type { Community, EntityType, GraphNode, RelationshipEdge, RelationshipStatus } from '../../src/types/darticle';
-import { normalizeSearchText } from './engine';
+import { normalizeSearchText } from '../../src/utils/text';
 
 export interface GraphFilterOptions {
   entityTypes?: EntityType[];
@@ -48,6 +48,8 @@ const FUND_ORG_TYPES = new Set([
   'Investment Firm',
   'ETF',
   'Accelerator',
+  'fund',
+  'investment_firm',
 ]);
 
 export function classifyOrgEntityType(orgType: string): 'fund' | 'organization' {
@@ -79,9 +81,6 @@ export function matchesRelationshipFilter(edgeType: string, selectedFilters: str
   return false;
 }
 
-/**
- * Pure multi-dimensional filter for Knowledge Graph nodes & edges.
- */
 export function filterGraphData(
   allNodes: GraphNode[],
   allEdges: RelationshipEdge[],
@@ -121,7 +120,6 @@ export function filterGraphData(
     }
   }
 
-  // Recompute local filtered degrees
   const deg = new Map<string, number>();
   for (const e of edges) {
     deg.set(e.sourceId, (deg.get(e.sourceId) ?? 0) + 1);
@@ -136,11 +134,6 @@ export function filterGraphData(
   return { nodes, edges, matchedSearchIds };
 }
 
-/**
- * Focus Mode: Progressive disclosure centered on a single entity.
- * Initially reveals ONLY direct (1st-degree) neighbors; expands 2nd-degree branches
- * strictly for explicitly expanded node IDs.
- */
 export function buildFocusSubgraph(
   nodes: GraphNode[],
   edges: RelationshipEdge[],
@@ -167,7 +160,7 @@ export function buildFocusSubgraph(
   }
 
   const visibleIds = new Set<string>([actualCenterId, ...directNeighborIds]);
-  const branchParents = new Map<string, string>(); // 2nd-degree nodeId -> parent 1st-degree nodeId
+  const branchParents = new Map<string, string>();
   const expandableBranchIds = new Set<string>();
 
   for (const neighborId of directNeighborIds) {
@@ -195,7 +188,6 @@ export function buildFocusSubgraph(
 
   const visibleEdges = edges.filter((e) => visibleIds.has(e.sourceId) && visibleIds.has(e.targetId));
 
-  // Concentric radial layout minimizing crossings
   const cx = width / 2;
   const cy = height / 2;
   const ring1Radius = Math.min(width, height) * 0.30;
@@ -216,7 +208,6 @@ export function buildFocusSubgraph(
     });
   });
 
-  // Group 2nd-degree nodes around their parent's angular sector
   const childrenByParent = new Map<string, string[]>();
   for (const [childId, parentId] of branchParents.entries()) {
     const arr = childrenByParent.get(parentId) ?? [];
@@ -254,11 +245,6 @@ export function buildFocusSubgraph(
   return { nodes: positionedNodes, edges: visibleEdges, expandableBranchIds };
 }
 
-/**
- * Cluster Mode: Organizes entities around explicit curated communities.
- * Does NOT invent membership from weak/unrelated links.
- * Clusters can be expanded or collapsed individually.
- */
 export function buildClusterGraph(
   nodes: GraphNode[],
   edges: RelationshipEdge[],
@@ -343,11 +329,10 @@ export function buildClusterGraph(
         collapsedCount: members.length,
       });
     } else if (members.length > 8) {
-      // Split large clusters cleanly into 2 well-spaced concentric rings to avoid node/label overlap
-      const innerCount = Math.min(5, Math.floor(members.length * 0.36));
+      const innerCount = Math.min(4, Math.floor(members.length * 0.3));
       const outerCount = members.length - innerCount;
-      const innerR = Math.min(cellW, cellH) * 0.17;
-      const outerR = Math.min(cellW, cellH) * 0.37;
+      const innerR = Math.max(54, Math.min(cellW, cellH) * 0.23);
+      const outerR = Math.max(106, Math.min(cellW, cellH) * 0.45);
 
       members.forEach((pid, mIdx) => {
         if (placedNodeIds.has(pid)) return;
@@ -383,7 +368,6 @@ export function buildClusterGraph(
     }
   });
 
-  // Resolve edges between visible cluster summaries and expanded members
   const visibleMap = new Map(positioned.map((n) => [n.id, n]));
   const clusterEdges: RelationshipEdge[] = [];
   const seenBridgeKeys = new Set<string>();
@@ -433,11 +417,6 @@ const DIRECTED_PARENT_TO_CHILD = new Set([
 
 const DIRECTED_CHILD_TO_PARENT = new Set(['mentee', 'investee']);
 
-/**
- * Hierarchy Mode: Builds semantic layered DAG ONLY for directional relationships
- * (Founders -> Companies, Investors -> Funds/Companies, Mentors -> Mentees, Boards/Employees).
- * Undirected peers are NOT forced into artificial hierarchy.
- */
 export function buildHierarchyGraph(
   nodes: GraphNode[],
   edges: RelationshipEdge[],
@@ -464,7 +443,6 @@ export function buildHierarchyGraph(
     }
   }
 
-  // Optionally scope around focusRootId's connected directed component so hierarchy stays readable
   let activeEdges = directedEdges;
   if (focusRootId && nodeMap.has(focusRootId)) {
     const comp = new Set<string>([focusRootId]);
@@ -494,10 +472,6 @@ export function buildHierarchyGraph(
     activeNodeIds.add(e.targetId);
   }
 
-  // Assign semantic tiers:
-  // Tier 0: Founders / Investors / Mentors (people leading or backing)
-  // Tier 1: Organizations & Funds
-  // Tier 2: Board / Employees / Mentees / Investees
   const tierMap = new Map<string, number>();
   for (const id of activeNodeIds) {
     const n = nodeMap.get(id)!;
@@ -546,10 +520,6 @@ export function buildHierarchyGraph(
   return { nodes: positioned, edges: activeEdges, omittedUndirectedCount };
 }
 
-/**
- * Find Connection Mode: BFS shortest documented path + shared organizations,
- * shared communities, common direct connections, and mutual investments.
- */
 export function findDocumentedConnection(
   nodes: GraphNode[],
   edges: RelationshipEdge[],
@@ -585,8 +555,6 @@ export function findDocumentedConnection(
     };
   }
 
-  // Adjacency list over documented interpersonal/institutional relationship edges
-  // (shared communities are reported separately via sharedCommunityIds)
   const adj = new Map<string, Array<{ nextId: string; edge: RelationshipEdge }>>();
   for (const e of edges) {
     if (e.relationshipType === 'community_member') continue;
@@ -600,7 +568,6 @@ export function findDocumentedConnection(
     adj.set(e.targetId, listB);
   }
 
-  // BFS shortest path
   const queue: string[] = [sourceId];
   const visited = new Set<string>([sourceId]);
   const parent = new Map<string, { prevId: string; edgeId: string }>();
@@ -635,7 +602,6 @@ export function findDocumentedConnection(
     }
   }
 
-  // Common direct connections, shared organizations, mutual investments
   const neighborsA = new Set((adj.get(sourceId) ?? []).map((x) => x.nextId));
   const neighborsB = new Set((adj.get(targetId) ?? []).map((x) => x.nextId));
   const commonConnectionIds = Array.from(neighborsA).filter((id) => neighborsB.has(id));
@@ -687,9 +653,6 @@ export function findDocumentedConnection(
   };
 }
 
-/**
- * Computes curved quadratic Bezier SVG path to avoid edge overlap and improve readability.
- */
 export function computeCurvedEdgePath(
   x1: number,
   y1: number,
@@ -704,12 +667,10 @@ export function computeCurvedEdgePath(
   const nx = -dy / dist;
   const ny = dx / dist;
 
-  // Gentle consistent arc even for single edges, fanned for parallel edges
   const baseCurve = pairTotal > 1 ? (pairIndex - (pairTotal - 1) / 2) * 34 : Math.min(26, dist * 0.08);
   const cx = (x1 + x2) / 2 + nx * baseCurve;
   const cy = (y1 + y2) / 2 + ny * baseCurve;
 
-  // Quadratic midpoint at t=0.5
   const midX = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
   const midY = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
 
@@ -720,11 +681,6 @@ export function computeCurvedEdgePath(
   };
 }
 
-/**
- * Intelligent Label Management & Bounding-Box Collision Detection.
- * Ensures selected, hovered, path-highlighted, and 1st-degree nodes remain visible
- * while gracefully hiding lower-priority labels when zoomed out or colliding.
- */
 export function resolveIntelligentLabels(
   items: Array<{
     node: PositionedGraphNode;
@@ -749,16 +705,19 @@ export function resolveIntelligentLabels(
     return { ...it, priority };
   });
 
-  // Sort descending by priority so critical labels reserve space first
   scored.sort((a, b) => b.priority - a.priority || b.node.degree - a.node.degree);
 
-  const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = items.map((it) => ({
+    x1: it.node.x - (it.radius + 4),
+    y1: it.node.y - (it.radius + 4),
+    x2: it.node.x + (it.radius + 4),
+    y2: it.node.y + (it.radius + 4),
+  }));
   const out: Record<string, LabelPlacement> = {};
   const scaleFactor = Math.max(0.75, zoom);
 
   for (const item of scored) {
     const forceShow = item.priority >= 88;
-    // Hide low-priority labels when zoomed out
     if (!forceShow && zoom < 0.82 && item.priority < 70) {
       out[item.node.id] = {
         nodeId: item.node.id,
@@ -774,14 +733,12 @@ export function resolveIntelligentLabels(
       continue;
     }
 
-    const estW = (Math.max(4, item.node.label.length) * 6.8 + 10) / scaleFactor;
-    const estH = 16 / scaleFactor;
+    const estW = (Math.max(4, item.node.label.length) * 8.2 + 16) / scaleFactor;
+    const estH = 22 / scaleFactor;
 
     const candidates: Array<{ dx: number; dy: number; anchor: 'middle' | 'start' | 'end' }> = [
-      { dx: 0, dy: item.radius + 15, anchor: 'middle' },
-      { dx: 0, dy: -(item.radius + 8), anchor: 'middle' },
-      { dx: item.radius + 8, dy: 4, anchor: 'start' },
-      { dx: -(item.radius + 8), dy: 4, anchor: 'end' },
+      { dx: 0, dy: item.radius + 16, anchor: 'middle' },
+      { dx: 0, dy: -(item.radius + 10), anchor: 'middle' },
     ];
 
     let chosen: { dx: number; dy: number; anchor: 'middle' | 'start' | 'end' } | null = null;

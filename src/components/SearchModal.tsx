@@ -1,204 +1,198 @@
-import { useEffect, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Building2, FileText, Hash, Search, User, X } from 'lucide-react';
 import { apiFetch } from '../api/client';
-import type { CollectionItem, ContentItem, Person, Topic } from '../types/darticle';
-
-interface SearchResult {
-  people: Person[];
-  organizations: Array<{ id: string; name: string; nameFa: string; orgType: string }>;
-  content: ContentItem[];
-  topics: Topic[];
-  collections: CollectionItem[];
-}
+import type { ContentItem, Person, Topic } from '../types/darticle';
+import { formatEntityTypeFa } from '../utils/labels';
 
 interface SearchModalProps {
-  open: boolean;
+  isOpen: boolean;
   onClose: () => void;
-  onSelectPerson: (personId: string) => void;
+  onSelectEntity: (entityId: string) => void;
   onSelectTopic: (topicId: string) => void;
-  onOpenCollections: () => void;
 }
 
-export function SearchModal({
-  open,
+export const SearchModal: React.FC<SearchModalProps> = ({
+  isOpen,
   onClose,
-  onSelectPerson,
+  onSelectEntity,
   onSelectTopic,
-  onOpenCollections,
-}: SearchModalProps) {
+}) => {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<{
+    entities: Person[];
+    topics: Topic[];
+    content: ContentItem[];
+  }>({ entities: [], topics: [], content: [] });
 
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (!open) return;
-    if (!query.trim()) {
-      setResults(null);
+    if (!isOpen) return;
+    const q = query.trim();
+    if (!q) {
+      setResults({ entities: [], topics: [], content: [] });
       return;
     }
-    const timer = setTimeout(() => {
-      apiFetch<SearchResult>(`/api/v1/search?q=${encodeURIComponent(query.trim())}`).then(setResults);
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await apiFetch<{ entities: Person[]; topics: Topic[]; content: ContentItem[] }>(
+          `/api/v1/search?q=${encodeURIComponent(q)}`
+        );
+        setResults(res);
+      } catch {
+        // ignore search error
+      } finally {
+        setLoading(false);
+      }
     }, 180);
     return () => clearTimeout(timer);
-  }, [query, open]);
+  }, [query, isOpen]);
 
-  if (!open) return null;
+  if (!isOpen) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="جستجوی یکپارچه دارتیکل"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-16"
-    >
-      <div className="w-full sm:max-w-2xl max-h-[88dvh] sm:max-h-[80dvh] flex flex-col bg-white dark:bg-[#111827] border border-[#E5E0D8] dark:border-[#1F2937] rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-[#E5E0D8] dark:border-[#1F2937] shrink-0">
-          <Search className="w-4 h-4 text-[#78716C] shrink-0" />
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-2xl bg-white dark:bg-[#111827] border border-stone-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl max-h-[92dvh] sm:max-h-[85dvh] overflow-hidden flex flex-col shadow-xl">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-stone-200 dark:border-slate-800">
+          <Search className="w-4 h-4 text-stone-400 shrink-0" />
           <input
+            type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجو میان متفکران، شرکت‌ها، موضوعات، مقالات و مجموعه‌ها (فارسی یا انگلیسی)..."
-            className="flex-1 min-w-0 bg-transparent text-sm outline-none text-[#18181B] dark:text-[#F3F4F6]"
+            placeholder="جستجوی دوزبانه در افراد، شرکت‌ها، آزمایشگاه‌ها، صندوق‌ها، موضوعات و مقالات..."
+            className="flex-1 bg-transparent text-sm text-stone-900 dark:text-slate-100 outline-none"
           />
           <button
             type="button"
-            aria-label="بستن جستجو"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937] shrink-0"
+            aria-label="بستن جستجو"
+            className="p-2 rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 text-xs">
-          {!query.trim() ? (
-            <p className="text-[#57534E] dark:text-[#9CA3AF] text-center py-6">
-              نام متفکر (مثل بافت، Elon Musk)، موضوع (ایجنت‌ها، نرخ بهره) یا سازمان (OpenAI، Berkshire) را وارد کنید.
+        <div className="p-4 overflow-y-auto space-y-5">
+          {!query.trim() && (
+            <p className="text-xs text-stone-500 dark:text-slate-400 text-center py-6">
+              نام فارسی یا انگلیسی را وارد کنید (مثلاً وارن بافت، OpenAI، NVIDIA، Sequoia، ارزش یا AI Agents).
             </p>
-          ) : !results ? (
-            <p className="text-[#57534E] text-center py-6">در حال جستجو...</p>
-          ) : (
-            <>
-              {results.people.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-[#57534E] dark:text-[#9CA3AF] mb-2">متفکران</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {results.people.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectPerson(p.id);
-                          onClose();
-                        }}
-                        className="min-w-0 text-right p-2.5 rounded-lg border border-[#E5E0D8] dark:border-[#1F2937] hover:border-blue-600"
-                      >
-                        <div className="font-bold text-[#18181B] dark:text-[#F3F4F6] truncate">{p.nameFa}</div>
-                        <div className="text-[11px] text-[#57534E] truncate">{p.name} · {p.titleFa}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {results.topics.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-[#57534E] dark:text-[#9CA3AF] mb-2">موضوعات</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {results.topics.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectTopic(t.id);
-                          onClose();
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-[#E5E0D8] dark:border-[#374151] hover:border-blue-600 font-medium break-words"
-                      >
-                        {t.nameFa} ({t.nameEn})
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {results.content.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-[#57534E] dark:text-[#9CA3AF] mb-2">مقالات، مصاحبه‌ها و توییت‌ها</h3>
-                  <ul className="space-y-2">
-                    {results.content.map((c) => (
-                      <li key={c.id} className="p-2.5 rounded-lg bg-[#F9F7F3] dark:bg-[#0B0F17]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectPerson(c.authorId);
-                            onClose();
-                          }}
-                          className="text-right font-semibold text-[#18181B] dark:text-[#F3F4F6] hover:text-blue-700 break-words w-full"
-                        >
-                          {c.persianTitle}
-                        </button>
-                        <div className="text-[11px] text-[#57534E] mt-0.5">{c.authorNameFa}</div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {results.organizations.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-[#57534E] dark:text-[#9CA3AF] mb-2">سازمان‌ها و صندوق‌ها</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {results.organizations.map((o) => (
-                      <span key={o.id} className="px-2.5 py-1 rounded border border-[#E5E0D8] dark:border-[#374151]">
-                        {o.nameFa} ({o.orgType})
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {results.collections.length > 0 && (
-                <div>
-                  <h3 className="font-bold text-[#57534E] dark:text-[#9CA3AF] mb-2">مجموعه‌ها</h3>
-                  {results.collections.map((col) => (
-                    <button
-                      key={col.id}
-                      type="button"
-                      onClick={() => {
-                        onOpenCollections();
-                        onClose();
-                      }}
-                      className="block w-full text-right p-2 rounded hover:bg-[#F1EDE5] dark:hover:bg-[#1F2937]"
-                    >
-                      {col.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {results.people.length === 0 &&
-                results.topics.length === 0 &&
-                results.content.length === 0 &&
-                results.organizations.length === 0 && (
-                  <p className="text-center text-[#57534E] py-6">نتیجه‌ای یافت نشد.</p>
-                )}
-            </>
           )}
+          {loading && <p className="text-xs text-stone-500 text-center py-4">در حال جستجو...</p>}
+
+          {results.entities.length > 0 && (
+            <section>
+              <h4 className="text-xs font-semibold text-stone-500 dark:text-slate-400 mb-2">
+                افراد، شرکت‌ها، آزمایشگاه‌ها و صندوق‌ها
+              </h4>
+              <div className="divide-y divide-stone-100 dark:divide-slate-800 border border-stone-200 dark:border-slate-800 rounded-xl">
+                {results.entities.map((ent) => (
+                  <button
+                    key={ent.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectEntity(ent.id);
+                      onClose();
+                    }}
+                    className="w-full text-right px-4 py-3 hover:bg-stone-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {ent.entityType === 'person' ? (
+                        <User className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+                      ) : (
+                        <Building2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-stone-900 dark:text-slate-100 truncate">
+                          {ent.nameFa}{' '}
+                          <span className="text-xs font-normal text-stone-400 font-editorial-latin" dir="ltr">
+                            {ent.name}
+                          </span>
+                        </div>
+                        <div className="text-xs text-stone-500 dark:text-slate-400 truncate">
+                          {formatEntityTypeFa(ent.entityType)} · {ent.titleFa}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results.topics.length > 0 && (
+            <section>
+              <h4 className="text-xs font-semibold text-stone-500 dark:text-slate-400 mb-2">موضوعات</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {results.topics.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTopic(t.id);
+                      onClose();
+                    }}
+                    className="text-right p-3 rounded-xl border border-stone-200 dark:border-slate-800 hover:bg-stone-50 dark:hover:bg-slate-800/60 flex items-center gap-2 transition-colors"
+                  >
+                    <Hash className="w-4 h-4 text-stone-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-stone-900 dark:text-slate-100 truncate">
+                        {t.nameFa}
+                      </div>
+                      <div className="text-xs text-stone-500 truncate">{t.nameEn}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {results.content.length > 0 && (
+            <section>
+              <h4 className="text-xs font-semibold text-stone-500 dark:text-slate-400 mb-2">محتوا و تحلیل‌ها</h4>
+              <div className="space-y-2">
+                {results.content.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectEntity(c.authorId);
+                      onClose();
+                    }}
+                    className="w-full text-right p-3 rounded-xl border border-stone-200 dark:border-slate-800 hover:bg-stone-50 dark:hover:bg-slate-800/60 flex items-start gap-2.5 transition-colors"
+                  >
+                    <FileText className="w-4 h-4 text-stone-400 mt-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-stone-900 dark:text-slate-100">{c.persianTitle}</div>
+                      <div className="text-xs text-stone-500 dark:text-slate-400 mt-0.5">
+                        {c.authorNameFa} · {c.topicNamesFa.slice(0, 2).join('، ')}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {query.trim() &&
+            !loading &&
+            results.entities.length === 0 &&
+            results.topics.length === 0 &&
+            results.content.length === 0 && (
+              <p className="text-xs text-stone-500 text-center py-6">نتیجه‌ای برای عبارت مورد نظر یافت نشد.</p>
+            )}
         </div>
       </div>
     </div>
   );
-}
+};

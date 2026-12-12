@@ -6,7 +6,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toSt
 export interface SessionPayload {
   userId: string;
   email: string;
-  role: 'user' | 'admin';
+  role: 'user' | 'admin' | 'super_admin' | 'system';
   exp: number;
 }
 
@@ -113,13 +113,18 @@ export function attachAuthContext(req: AuthedRequest, _res: Response, next: Next
 
   if (token) {
     const verified = verifySessionToken(token);
-    if (verified) req.user = verified;
+    if (verified) {
+      req.user = verified;
+      if (verified.role === 'admin' || verified.role === 'super_admin') {
+        req.isAdminAuthed = true;
+      }
+    }
   }
 
   const adminToken = cookies['darticle_admin_session'] || (req.headers['x-admin-token'] as string | undefined);
   if (adminToken) {
     const verifiedAdmin = verifySessionToken(adminToken);
-    if (verifiedAdmin && verifiedAdmin.role === 'admin') {
+    if (verifiedAdmin && (verifiedAdmin.role === 'admin' || verifiedAdmin.role === 'super_admin')) {
       req.isAdminAuthed = true;
     }
   }
@@ -142,7 +147,6 @@ export function requireCsrfOnMutation(req: Request, res: Response, next: NextFun
       // fall through
     }
   }
-  // If Authorization Bearer header is used (not cookie), allow
   if (req.headers.authorization?.startsWith('Bearer ')) return next();
   res.status(403).json({ error: 'درخواست نامعتبر (بررسی امنیتی Origin/CSRF ناموفق بود).' });
 }
@@ -157,7 +161,7 @@ export function requireUser(req: AuthedRequest, res: Response, next: NextFunctio
 
 export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
   if (!req.isAdminAuthed) {
-    res.status(403).json({ error: 'دسترسی مدیریت الزامی است.' });
+    res.status(403).json({ error: 'دسترسی سوپرادمین الزامی است.' });
     return;
   }
   next();
